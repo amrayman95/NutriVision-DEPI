@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import '../../../../core/services/firestore_sync_service.dart';
 import '../../../../core/services/local_storage_service.dart';
 import '../../domain/entities/user_profile_entity.dart';
 import '../../domain/usecases/calculate_tdee_usecase.dart';
@@ -7,27 +8,39 @@ import '../../domain/usecases/calculate_tdee_usecase.dart';
 class UserProfileRepository {
   const UserProfileRepository({
     required LocalStorageService storage,
+    CloudSyncService cloudSync = const NoOpCloudSyncService(),
     CalculateTdeeUseCase calculateTdeeUseCase = const CalculateTdeeUseCase(),
   }) : this._(
           storage: storage,
+          cloudSync: cloudSync,
           calculateTdeeUseCase: calculateTdeeUseCase,
         );
 
   const UserProfileRepository._({
     required this._storage,
+    required this._cloudSync,
     required this._calculateTdeeUseCase,
   });
 
   final LocalStorageService _storage;
+  final CloudSyncService _cloudSync;
   final CalculateTdeeUseCase _calculateTdeeUseCase;
 
   static const String _profileKey = 'user_profile_v1';
   static const String _loggedInKey = 'user_logged_in_v1';
+  static const String _uidKey = 'user_uid_v1';
 
   bool isLoggedIn() => _storage.getString(_loggedInKey) == 'true';
 
-  Future<void> setLoggedIn(bool value) async {
-    await _storage.setString(_loggedInKey, value.toString());
+  String? getSavedUid() => _storage.getString(_uidKey);
+
+  Future<void> setSession({required bool loggedIn, String? uid}) async {
+    await _storage.setString(_loggedInKey, loggedIn.toString());
+    if (uid != null && uid.isNotEmpty) {
+      await _storage.setString(_uidKey, uid);
+    } else if (!loggedIn) {
+      await _storage.remove(_uidKey);
+    }
   }
 
   UserProfileEntity? getSavedProfile() {
@@ -39,6 +52,14 @@ class UserProfileRepository {
     } catch (_) {
       return null;
     }
+  }
+
+  Future<UserProfileEntity?> fetchRemoteProfile(String uid) async {
+    final remote = await _cloudSync.fetchUserProfile(uid);
+    if (remote != null) {
+      await _storage.setString(_profileKey, jsonEncode(remote.toJson()));
+    }
+    return remote;
   }
 
   UserProfileEntity createDefaultProfile({
@@ -59,11 +80,19 @@ class UserProfileRepository {
     );
   }
 
-  Future<void> saveProfile(UserProfileEntity profile) async {
+  Future<void> saveProfile(UserProfileEntity profile, {String? uid}) async {
     await _storage.setString(_profileKey, jsonEncode(profile.toJson()));
+    final targetUid = uid ?? getSavedUid();
+    if (targetUid != null && targetUid.isNotEmpty) {
+      try {
+        await _cloudSync.saveUserProfile(targetUid, profile);
+      } catch (_) {
+        // Offline-first: keep local Hive copy even if cloud write fails.
+      }
+    }
   }
 
   Future<void> logout() async {
-    await setLoggedIn(false);
+    await setSession(loggedIn: false);
   }
 }

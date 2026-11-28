@@ -1,6 +1,7 @@
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../core/services/firebase_auth_service.dart';
 import '../../data/repositories/user_profile_repository.dart';
 import '../../domain/entities/user_profile_entity.dart';
 
@@ -24,12 +25,13 @@ class AuthUnauthenticated extends AuthState {
 }
 
 class AuthAuthenticated extends AuthState {
-  const AuthAuthenticated(this.profile);
+  const AuthAuthenticated(this.profile, {this.uid});
 
   final UserProfileEntity profile;
+  final String? uid;
 
   @override
-  List<Object?> get props => [profile];
+  List<Object?> get props => [profile, uid];
 }
 
 class AuthError extends AuthState {
@@ -42,20 +44,45 @@ class AuthError extends AuthState {
 }
 
 class AuthCubit extends Cubit<AuthState> {
-  AuthCubit({required UserProfileRepository repository})
-      : this._(repository: repository);
+  AuthCubit({
+    required UserProfileRepository repository,
+    required AuthGateway authGateway,
+  }) : this._(
+          repository: repository,
+          authGateway: authGateway,
+        );
 
-  AuthCubit._({required this._repository}) : super(const AuthInitial());
+  AuthCubit._({
+    required this._repository,
+    required this._authGateway,
+  }) : super(const AuthInitial());
 
   final UserProfileRepository _repository;
+  final AuthGateway _authGateway;
 
-  void checkSession() {
+  Future<void> checkSession() async {
+    final firebaseUser = _authGateway.currentUser;
+    if (firebaseUser != null) {
+      final remote = await _repository.fetchRemoteProfile(firebaseUser.uid);
+      final profile = remote ??
+          _repository.getSavedProfile() ??
+          _repository.createDefaultProfile(
+            name: firebaseUser.displayName,
+            email: firebaseUser.email,
+          );
+      await _repository.setSession(loggedIn: true, uid: firebaseUser.uid);
+      if (!isClosed) emit(AuthAuthenticated(profile, uid: firebaseUser.uid));
+      return;
+    }
+
     if (_repository.isLoggedIn()) {
       final profile =
           _repository.getSavedProfile() ?? _repository.createDefaultProfile();
-      emit(AuthAuthenticated(profile));
+      if (!isClosed) {
+        emit(AuthAuthenticated(profile, uid: _repository.getSavedUid()));
+      }
     } else {
-      emit(const AuthUnauthenticated());
+      if (!isClosed) emit(const AuthUnauthenticated());
     }
   }
 
@@ -73,19 +100,15 @@ class AuthCubit extends Cubit<AuthState> {
     }
 
     emit(const AuthLoading());
-    await Future<void>.delayed(const Duration(milliseconds: 350));
-
-    final existing = _repository.getSavedProfile();
-    final profile = (existing ??
-            _repository.createDefaultProfile(
-              name: email.split('@').first,
-              email: email.trim(),
-            ))
-        .copyWith(email: email.trim());
-
-    await _repository.saveProfile(profile);
-    await _repository.setLoggedIn(true);
-    emit(AuthAuthenticated(profile));
+    try {
+      final sessionUser =
+          await _authGateway.signInWithEmail(email.trim(), password);
+      await _completeSignIn(sessionUser);
+    } on AuthFailureException catch (e) {
+      emit(AuthError(e.message));
+    } catch (_) {
+      emit(const AuthError('حدث خطأ غير متوقع أثناء تسجيل الدخول.'));
+    }
   }
 
   Future<void> register({
@@ -107,39 +130,67 @@ class AuthCubit extends Cubit<AuthState> {
     }
 
     emit(const AuthLoading());
-    await Future<void>.delayed(const Duration(milliseconds: 350));
-
-    final profile = _repository.createDefaultProfile(
-      name: name.trim(),
-      email: email.trim(),
-    );
-    await _repository.saveProfile(profile);
-    await _repository.setLoggedIn(true);
-    emit(AuthAuthenticated(profile));
+    try {
+      final sessionUser = await _authGateway.registerWithEmail(
+        name.trim(),
+        email.trim(),
+        password,
+      );
+      final profile = _repository.createDefaultProfile(
+        name: sessionUser.displayName,
+        email: sessionUser.email,
+      );
+      await _repository.setSession(loggedIn: true, uid: sessionUser.uid);
+      await _repository.saveProfile(profile, uid: sessionUser.uid);
+      if (!isClosed) emit(AuthAuthenticated(profile, uid: sessionUser.uid));
+    } on AuthFailureException catch (e) {
+      emit(AuthError(e.message));
+    } catch (_) {
+      emit(const AuthError('حدث خطأ أثناء إنشاء الحساب.'));
+    }
   }
 
   Future<void> signInWithGoogle() async {
     emit(const AuthLoading());
-    await Future<void>.delayed(const Duration(milliseconds: 350));
+    try {
+      final sessionUser = await _authGateway.signInWithGoogle();
+      await _completeSignIn(sessionUser);
+    } on AuthFailureException catch (e) {
+      emit(AuthError(e.message));
+    } catch (_) {
+      emit(const AuthError('تعذر إتمام تسجيل الدخول بحساب Google.'));
+    }
+  }
 
-    final existing = _repository.getSavedProfile();
-    final profile = existing ??
-        _repository.createDefaultProfile(
-          name: 'عمرو أيمن',
-          email: 'amrayman@gmail.com',
-        );
-    await _repository.saveProfile(profile);
-    await _repository.setLoggedIn(true);
-    emit(AuthAuthenticated(profile));
+  Future<void> _completeSignIn(AuthSessionUser sessionUser) async {
+    final remote = await _repository.fetchRemoteProfile(sessionUser.uid);
+    final local = _repository.getSavedProfile();
+    final profile = (remote ??
+            (local != null && local.email == sessionUser.email
+                ? local
+                : _repository.createDefaultProfile(
+                    name: sessionUser.displayName,
+                    email: sessionUser.email,
+                  )))
+        .copyWith(
+      email: sessionUser.email,
+      name: sessionUser.displayName.isNotEmpty ? sessionUser.displayName : null,
+    );
+
+    await _repository.setSession(loggedIn: true, uid: sessionUser.uid);
+    await _repository.saveProfile(profile, uid: sessionUser.uid);
+    if (!isClosed) emit(AuthAuthenticated(profile, uid: sessionUser.uid));
   }
 
   Future<void> updateSessionProfile(UserProfileEntity profile) async {
-    await _repository.saveProfile(profile);
-    emit(AuthAuthenticated(profile));
+    final uid = _authGateway.currentUser?.uid ?? _repository.getSavedUid();
+    await _repository.saveProfile(profile, uid: uid);
+    if (!isClosed) emit(AuthAuthenticated(profile, uid: uid));
   }
 
   Future<void> logout() async {
+    await _authGateway.signOut();
     await _repository.logout();
-    emit(const AuthUnauthenticated());
+    if (!isClosed) emit(const AuthUnauthenticated());
   }
 }

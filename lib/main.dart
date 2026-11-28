@@ -1,8 +1,11 @@
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'core/di/app_injection.dart';
+import 'core/services/firebase_auth_service.dart';
+import 'core/services/firestore_sync_service.dart';
 import 'core/services/local_storage_service.dart';
 import 'core/theme/app_theme.dart';
 import 'features/auth_tdee/presentation/cubit/auth_cubit.dart';
@@ -11,26 +14,54 @@ import 'features/auth_tdee/presentation/screens/onboarding_stepper_screen.dart';
 import 'features/auth_tdee/presentation/screens/splash_screen.dart';
 import 'features/home_shell/main_shell_screen.dart';
 
+const String _googleWebClientId =
+    '208831401424-bh3eiubpntek339h1gvpo80pheavvdun.apps.googleusercontent.com';
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final storage = await HiveLocalStorageService.init();
-  runApp(NutriVisionApp(storage: storage));
+
+  var firebaseReady = false;
+  try {
+    await Firebase.initializeApp();
+    firebaseReady = true;
+  } catch (e) {
+    debugPrint('Firebase init skipped/fallback: $e');
+  }
+
+  runApp(
+    NutriVisionApp(
+      storage: storage,
+      authGateway: firebaseReady
+          ? FirebaseAuthGateway(serverClientId: _googleWebClientId)
+          : LocalFallbackAuthGateway(),
+      cloudSync: firebaseReady
+          ? FirestoreCloudSyncService()
+          : const NoOpCloudSyncService(),
+    ),
+  );
 }
 
 class NutriVisionApp extends StatelessWidget {
   const NutriVisionApp({
     super.key,
     required this.storage,
+    this.authGateway,
+    this.cloudSync,
     this.skipSplash = false,
   });
 
   final LocalStorageService storage;
+  final AuthGateway? authGateway;
+  final CloudSyncService? cloudSync;
   final bool skipSplash;
 
   @override
   Widget build(BuildContext context) {
     return AppProviders(
       storage: storage,
+      authGateway: authGateway ?? LocalFallbackAuthGateway(),
+      cloudSync: cloudSync ?? const NoOpCloudSyncService(),
       child: MaterialApp(
         title: 'NutriVision',
         debugShowCheckedModeBanner: false,

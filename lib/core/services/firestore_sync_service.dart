@@ -1,0 +1,165 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+
+import '../../features/auth_tdee/domain/entities/user_profile_entity.dart';
+import '../../features/daily_diary/domain/entities/daily_log_entity.dart';
+import '../../features/dashboard_analytics/domain/entities/weight_entry_entity.dart';
+import '../../features/food_database/domain/entities/food_item_entity.dart';
+
+/// Cloud synchronization contract for user profiles, daily logs, custom meals,
+/// and weight entries.
+abstract interface class CloudSyncService {
+  Future<UserProfileEntity?> fetchUserProfile(String uid);
+  Future<void> saveUserProfile(String uid, UserProfileEntity profile);
+
+  Future<Map<String, DailyLogEntity>> fetchDailyLogs(String uid);
+  Future<void> saveDailyLog(String uid, DailyLogEntity log);
+
+  Future<List<FoodItemEntity>> fetchCustomMeals(String uid);
+  Future<void> saveCustomMeal(String uid, FoodItemEntity meal);
+
+  Future<List<WeightEntryEntity>> fetchWeightEntries(String uid);
+  Future<void> saveWeightEntry(String uid, WeightEntryEntity entry);
+}
+
+/// Real Cloud Firestore implementation under `users/{uid}/...` in `depi-6bb94`.
+class FirestoreCloudSyncService implements CloudSyncService {
+  FirestoreCloudSyncService({FirebaseFirestore? firestore})
+      : _firestore = firestore ?? FirebaseFirestore.instance;
+
+  final FirebaseFirestore _firestore;
+
+  DocumentReference<Map<String, dynamic>> _userDoc(String uid) =>
+      _firestore.collection('users').doc(uid);
+
+  @override
+  Future<UserProfileEntity?> fetchUserProfile(String uid) async {
+    try {
+      final snap = await _userDoc(uid).get();
+      final data = snap.data();
+      if (!snap.exists || data == null) return null;
+      return UserProfileEntity.fromJson(data);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  @override
+  Future<void> saveUserProfile(String uid, UserProfileEntity profile) async {
+    await _userDoc(uid).set(
+      {
+        ...profile.toJson(),
+        'updatedAt': FieldValue.serverTimestamp(),
+      },
+      SetOptions(merge: true),
+    );
+  }
+
+  @override
+  Future<Map<String, DailyLogEntity>> fetchDailyLogs(String uid) async {
+    try {
+      final snapshot = await _userDoc(uid).collection('daily_logs').get();
+      final logs = <String, DailyLogEntity>{};
+      for (final doc in snapshot.docs) {
+        final data = doc.data();
+        final parsed = DailyLogEntity.fromJson({
+          ...data,
+          'dateKey': data['dateKey'] ?? doc.id,
+        });
+        logs[parsed.dateKey] = parsed.copyWith(isPendingSync: false);
+      }
+      return logs;
+    } catch (_) {
+      return const {};
+    }
+  }
+
+  @override
+  Future<void> saveDailyLog(String uid, DailyLogEntity log) async {
+    await _userDoc(uid).collection('daily_logs').doc(log.dateKey).set(
+      {
+        ...log.copyWith(isPendingSync: false).toJson(),
+        'updatedAt': FieldValue.serverTimestamp(),
+      },
+      SetOptions(merge: true),
+    );
+  }
+
+  @override
+  Future<List<FoodItemEntity>> fetchCustomMeals(String uid) async {
+    try {
+      final snapshot = await _userDoc(uid).collection('custom_meals').get();
+      return snapshot.docs
+          .map((doc) => FoodItemEntity.fromJson(doc.data()))
+          .toList(growable: false);
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  @override
+  Future<void> saveCustomMeal(String uid, FoodItemEntity meal) async {
+    await _userDoc(uid).collection('custom_meals').doc(meal.id).set(
+      {
+        ...meal.toJson(),
+        'updatedAt': FieldValue.serverTimestamp(),
+      },
+      SetOptions(merge: true),
+    );
+  }
+
+  @override
+  Future<List<WeightEntryEntity>> fetchWeightEntries(String uid) async {
+    try {
+      final snapshot = await _userDoc(uid).collection('weight_entries').get();
+      final entries = snapshot.docs
+          .map((doc) => WeightEntryEntity.fromJson(doc.data()))
+          .toList();
+      entries.sort((a, b) => a.date.compareTo(b.date));
+      return entries;
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  @override
+  Future<void> saveWeightEntry(String uid, WeightEntryEntity entry) async {
+    await _userDoc(uid).collection('weight_entries').doc(entry.id).set(
+      {
+        ...entry.toJson(),
+        'updatedAt': FieldValue.serverTimestamp(),
+      },
+      SetOptions(merge: true),
+    );
+  }
+}
+
+/// No-op sync service used in tests or offline desktop environments.
+class NoOpCloudSyncService implements CloudSyncService {
+  const NoOpCloudSyncService();
+
+  @override
+  Future<Map<String, DailyLogEntity>> fetchDailyLogs(String uid) async =>
+      const {};
+
+  @override
+  Future<List<FoodItemEntity>> fetchCustomMeals(String uid) async => const [];
+
+  @override
+  Future<UserProfileEntity?> fetchUserProfile(String uid) async => null;
+
+  @override
+  Future<List<WeightEntryEntity>> fetchWeightEntries(String uid) async =>
+      const [];
+
+  @override
+  Future<void> saveCustomMeal(String uid, FoodItemEntity meal) async {}
+
+  @override
+  Future<void> saveDailyLog(String uid, DailyLogEntity log) async {}
+
+  @override
+  Future<void> saveUserProfile(String uid, UserProfileEntity profile) async {}
+
+  @override
+  Future<void> saveWeightEntry(String uid, WeightEntryEntity entry) async {}
+}

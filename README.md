@@ -13,6 +13,11 @@
 | **مصطفى** | Module 5: Smart Alternatives & Macro-Fit Engine | `lib/features/smart_alternatives/` |
 | **مروان** | Module 6: Dashboard, Analytics & PDF Reports | `lib/features/dashboard_analytics/` |
 
+## المزامنة والقاعدة السحابية (Firebase)
+التطبيق مربوط بمشروع Firebase **`depi-6bb94`** مع:
+- **Firebase Authentication**: تسجيل الدخول بالبريد الإلكتروني وكلمة المرور أو بحساب **Google (Gmail)**.
+- **Cloud Firestore + Hive (Offline-First)**: حفظ اليوميات، ملف المستخدم، الوجبات المجمعة، وتاريخ الوزن محلياً في Hive مع المزامنة اللحظية مع Firestore تحت `users/{uid}` وقواعد أمان في `firestore.rules`.
+
 ## تشغيل التطبيق
 ```bash
 flutter pub get

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../core/services/firestore_sync_service.dart';
 import '../../../../core/services/local_storage_service.dart';
 import '../../../auth_tdee/domain/entities/user_profile_entity.dart';
 import '../../../daily_diary/data/repositories/daily_diary_repository.dart';
@@ -49,11 +50,20 @@ class AnalyticsState extends Equatable {
 class AnalyticsCubit extends Cubit<AnalyticsState> {
   AnalyticsCubit({
     required LocalStorageService storage,
+    CloudSyncService cloudSync = const NoOpCloudSyncService(),
+    String? Function()? uidProvider,
     WeeklyPdfReportService pdfService = const WeeklyPdfReportService(),
-  }) : this._(storage: storage, pdfService: pdfService);
+  }) : this._(
+          storage: storage,
+          cloudSync: cloudSync,
+          uidProvider: uidProvider,
+          pdfService: pdfService,
+        );
 
   AnalyticsCubit._({
     required this._storage,
+    required this._cloudSync,
+    required this._uidProvider,
     required this._pdfService,
   }) : super(
           AnalyticsState(
@@ -63,6 +73,8 @@ class AnalyticsCubit extends Cubit<AnalyticsState> {
         );
 
   final LocalStorageService _storage;
+  final CloudSyncService _cloudSync;
+  final String? Function()? _uidProvider;
   final WeeklyPdfReportService _pdfService;
 
   static const String _weightsKey = 'weight_history_v1';
@@ -132,19 +144,26 @@ class AnalyticsCubit extends Cubit<AnalyticsState> {
 
   Future<void> logWeight(double weightKg) async {
     final clamped = weightKg.clamp(30.0, 250.0);
+    final newEntry = WeightEntryEntity(
+      id: 'w_${DateTime.now().microsecondsSinceEpoch}',
+      date: DateTime.now(),
+      weightKg: clamped,
+    );
     final updated = [
       ...state.weightHistory,
-      WeightEntryEntity(
-        id: 'w_${DateTime.now().microsecondsSinceEpoch}',
-        date: DateTime.now(),
-        weightKg: clamped,
-      ),
+      newEntry,
     ];
     emit(state.copyWith(weightHistory: updated));
     await _storage.setString(
       _weightsKey,
       jsonEncode(updated.map((e) => e.toJson()).toList()),
     );
+    final uid = _uidProvider?.call();
+    if (uid != null && uid.isNotEmpty) {
+      try {
+        await _cloudSync.saveWeightEntry(uid, newEntry);
+      } catch (_) {}
+    }
   }
 
   Future<String> exportWeeklyPdf(UserProfileEntity profile) async {

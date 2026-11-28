@@ -1,14 +1,31 @@
 import 'dart:convert';
 
+import '../../../../core/services/firestore_sync_service.dart';
 import '../../../../core/services/local_storage_service.dart';
 import '../../domain/entities/daily_log_entity.dart';
 
-/// Offline-first Daily Diary repository using Hive storage with Firestore-ready
-/// pending sync tracking (Module 4 - Khlood).
+/// Offline-first Daily Diary repository using Hive storage + Cloud Firestore
+/// sync under `users/{uid}/daily_logs/{dateKey}`.
 class DailyDiaryRepository {
-  const DailyDiaryRepository(this._storage);
+  const DailyDiaryRepository(
+    LocalStorageService storage, {
+    CloudSyncService cloudSync = const NoOpCloudSyncService(),
+    String? Function()? uidProvider,
+  }) : this._(
+          storage,
+          cloudSync: cloudSync,
+          uidProvider: uidProvider,
+        );
+
+  const DailyDiaryRepository._(
+    this._storage, {
+    required this._cloudSync,
+    required this._uidProvider,
+  });
 
   final LocalStorageService _storage;
+  final CloudSyncService _cloudSync;
+  final String? Function()? _uidProvider;
 
   static const String _logsMapKey = 'daily_logs_v1';
   static const String _seededKey = 'daily_logs_seeded_v1';
@@ -20,20 +37,26 @@ class DailyDiaryRepository {
     return '$y-$m-$d';
   }
 
-  Future<Map<String, DailyLogEntity>> loadAllLogs({bool seedIfEmpty = true}) async {
-    final raw = _storage.getString(_logsMapKey);
-    if (raw != null && raw.isNotEmpty) {
-      try {
-        final decoded = jsonDecode(raw) as Map<String, dynamic>;
-        return decoded.map(
-          (k, v) => MapEntry(
-            k,
-            DailyLogEntity.fromJson(Map<String, dynamic>.from(v as Map)),
-          ),
-        );
-      } catch (_) {
-        // Fall through to seed
+  Future<Map<String, DailyLogEntity>> loadAllLogs({
+    bool seedIfEmpty = true,
+  }) async {
+    var localLogs = _readLocalLogs();
+
+    // Merge remote Firestore logs if user is authenticated.
+    final uid = _uidProvider?.call();
+    if (uid != null && uid.isNotEmpty) {
+      final remoteLogs = await _cloudSync.fetchDailyLogs(uid);
+      if (remoteLogs.isNotEmpty) {
+        localLogs = {
+          ...localLogs,
+          ...remoteLogs,
+        };
+        await _saveAll(localLogs);
       }
+    }
+
+    if (localLogs.isNotEmpty) {
+      return localLogs;
     }
 
     if (seedIfEmpty && _storage.getString(_seededKey) != 'true') {
@@ -46,6 +69,22 @@ class DailyDiaryRepository {
     return {};
   }
 
+  Map<String, DailyLogEntity> _readLocalLogs() {
+    final raw = _storage.getString(_logsMapKey);
+    if (raw == null || raw.isEmpty) return {};
+    try {
+      final decoded = jsonDecode(raw) as Map<String, dynamic>;
+      return decoded.map(
+        (k, v) => MapEntry(
+          k,
+          DailyLogEntity.fromJson(Map<String, dynamic>.from(v as Map)),
+        ),
+      );
+    } catch (_) {
+      return {};
+    }
+  }
+
   Future<DailyLogEntity> getLogForDate(DateTime date) async {
     final key = formatDateKey(date);
     final all = await loadAllLogs();
@@ -53,19 +92,42 @@ class DailyDiaryRepository {
   }
 
   Future<void> saveLog(DailyLogEntity log) async {
-    final all = await loadAllLogs(seedIfEmpty: false);
+    final all = _readLocalLogs();
     all[log.dateKey] = log;
     await _saveAll(all);
+
+    final uid = _uidProvider?.call();
+    if (uid != null && uid.isNotEmpty) {
+      try {
+        await _cloudSync.saveDailyLog(uid, log);
+        all[log.dateKey] = log.copyWith(isPendingSync: false);
+        await _saveAll(all);
+      } catch (_) {
+        // Keep isPendingSync = true locally until next sync.
+      }
+    }
   }
 
   Future<int> markAllSynced() async {
-    final all = await loadAllLogs(seedIfEmpty: false);
+    final all = _readLocalLogs();
+    final uid = _uidProvider?.call();
     var syncedCount = 0;
     final updated = <String, DailyLogEntity>{};
+
     for (final entry in all.entries) {
       if (entry.value.isPendingSync) {
-        syncedCount++;
-        updated[entry.key] = entry.value.copyWith(isPendingSync: false);
+        if (uid != null && uid.isNotEmpty) {
+          try {
+            await _cloudSync.saveDailyLog(uid, entry.value);
+            syncedCount++;
+            updated[entry.key] = entry.value.copyWith(isPendingSync: false);
+          } catch (_) {
+            updated[entry.key] = entry.value;
+          }
+        } else {
+          syncedCount++;
+          updated[entry.key] = entry.value.copyWith(isPendingSync: false);
+        }
       } else {
         updated[entry.key] = entry.value;
       }
@@ -85,7 +147,6 @@ class DailyDiaryRepository {
     final today = DateTime(now.year, now.month, now.day);
     final result = <String, DailyLogEntity>{};
 
-    // Seed last 6 days for rich Analytics & Streak visualization
     const pastConfigs = [
       (daysAgo: 6, calFactor: 0.92, water: 2500),
       (daysAgo: 5, calFactor: 1.03, water: 2750),
@@ -140,7 +201,6 @@ class DailyDiaryRepository {
       );
     }
 
-    // Seed today's breakfast + lunch starter
     final todayKey = formatDateKey(today);
     result[todayKey] = DailyLogEntity(
       dateKey: todayKey,

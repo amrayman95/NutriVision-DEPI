@@ -1,0 +1,362 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // This security rules file assumes the following data structures for NutriVision:
+    //
+    // Collection: users
+    // Document ID: {userId} (Firebase Auth UID)
+    // Fields:
+    //   - name: string (required, 1..100 chars)
+    //   - email: string (required, valid email format, <= 200 chars)
+    //   - gender: string (required, in ['male', 'female'])
+    //   - age: number (required, 10..120)
+    //   - heightCm: number (required, 100..250)
+    //   - weightKg: number (required, 25..350)
+    //   - targetWeightKg: number (required, 25..350)
+    //   - activityLevel: string (required, in ['sedentary', 'light', 'moderate', 'active', 'veryActive'])
+    //   - goal: string (required, in ['cutting', 'maintenance', 'bulking'])
+    //   - bmr: number (required, 0..10000)
+    //   - tdee: number (required, 0..20000)
+    //   - targetCalories: number (required, 800..20000)
+    //   - targetProteinGrams: number (required, 0..5000)
+    //   - targetCarbsGrams: number (required, 0..5000)
+    //   - targetFatsGrams: number (required, 0..5000)
+    //   - dailyWaterGoalMl: number (required, 500..10000)
+    //   - onboardingCompleted: bool (required)
+    //   - updatedAt: timestamp | string (optional, ISO 8601 <= 64 chars if string)
+    //
+    // Subcollection: users/{userId}/daily_logs
+    // Document ID: {dateKey} (YYYY-MM-DD)
+    // Fields:
+    //   - dateKey: string (required, immutable, matches document ID and ^\d{4}-\d{2}-\d{2}$)
+    //   - items: list (required, <= 150 meal item maps)
+    //   - waterMl: number (required, 0..10000)
+    //   - isPendingSync: bool (required)
+    //   - updatedAt: timestamp | string (optional, ISO 8601 <= 64 chars if string)
+    //
+    // Subcollection: users/{userId}/custom_meals
+    // Document ID: {mealId}
+    // Fields:
+    //   - id: string (required, immutable, 1..128 chars)
+    //   - nameAr: string (required, 1..150 chars)
+    //   - nameEn: string | null (optional, <= 150 chars if string)
+    //   - category: string (required, in ['all', 'egyptian', 'bakery', 'protein', 'customMeals'])
+    //   - caloriesPer100g: number (required, 0..2000)
+    //   - proteinPer100g: number (required, 0..105)
+    //   - carbsPer100g: number (required, 0..105)
+    //   - fatsPer100g: number (required, 0..105)
+    //   - fiberPer100g: number | null (optional, 0..105 if number)
+    //   - availableUnits: list (required, <= 20 PortionUnit maps)
+    //   - isCustomMeal: bool (required)
+    //   - ingredientsSummary: string | null (optional, <= 500 chars if string)
+    //   - updatedAt: timestamp | string (optional, ISO 8601 <= 64 chars if string)
+    //
+    // Subcollection: users/{userId}/weight_entries
+    // Document ID: {entryId}
+    // Fields:
+    //   - id: string (required, immutable, 1..128 chars)
+    //   - date: string (required, ISO 8601 or YYYY-MM-DD, <= 64 chars)
+    //   - weightKg: number (required, 25..350)
+    //   - updatedAt: timestamp | string (optional, ISO 8601 <= 64 chars if string)
+    //
+    // Collection: foods
+    // Document ID: {foodId}
+    // Access: Authenticated read-only catalog; all client writes denied.
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function validString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidEmail(email) {
+      return email is string &&
+        email.size() <= 200 &&
+        email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    function isValidDateString(dateStr) {
+      return dateStr is string &&
+        dateStr.size() <= 64 &&
+        dateStr.matches("^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}.*Z?$");
+    }
+
+    function isValidDateKeyFormat(dateKeyStr) {
+      return dateKeyStr is string &&
+        dateKeyStr.matches("^\\d{4}-\\d{2}-\\d{2}$");
+    }
+
+    function isValidOptionalUpdatedAt(data) {
+      return !('updatedAt' in data) ||
+        data.updatedAt is timestamp ||
+        isValidDateString(data.updatedAt);
+    }
+
+    function isNumberInRange(val, minVal, maxVal) {
+      return val is number && val >= minVal && val <= maxVal;
+    }
+
+    // ===============================================================
+    // Domain Validators (Used in BOTH create and update)
+    // ===============================================================
+
+    function isValidUserProfile(data) {
+      let requiredFields = [
+        'name',
+        'email',
+        'gender',
+        'age',
+        'heightCm',
+        'weightKg',
+        'targetWeightKg',
+        'activityLevel',
+        'goal',
+        'bmr',
+        'tdee',
+        'targetCalories',
+        'targetProteinGrams',
+        'targetCarbsGrams',
+        'targetFatsGrams',
+        'dailyWaterGoalMl',
+        'onboardingCompleted'
+      ];
+      let allowedFields = [
+        'name',
+        'email',
+        'gender',
+        'age',
+        'heightCm',
+        'weightKg',
+        'targetWeightKg',
+        'activityLevel',
+        'goal',
+        'bmr',
+        'tdee',
+        'targetCalories',
+        'targetProteinGrams',
+        'targetCarbsGrams',
+        'targetFatsGrams',
+        'dailyWaterGoalMl',
+        'onboardingCompleted',
+        'updatedAt'
+      ];
+
+      return hasRequiredFields(requiredFields) &&
+        hasOnlyAllowedFields(allowedFields) &&
+        validString(data.name, 1, 100) &&
+        isValidEmail(data.email) &&
+        data.gender is string &&
+        data.gender in ['male', 'female'] &&
+        isNumberInRange(data.age, 10, 120) &&
+        isNumberInRange(data.heightCm, 100, 250) &&
+        isNumberInRange(data.weightKg, 25, 350) &&
+        isNumberInRange(data.targetWeightKg, 25, 350) &&
+        data.activityLevel is string &&
+        data.activityLevel in ['sedentary', 'light', 'moderate', 'active', 'veryActive'] &&
+        data.goal is string &&
+        data.goal in ['cutting', 'maintenance', 'bulking'] &&
+        isNumberInRange(data.bmr, 0, 10000) &&
+        isNumberInRange(data.tdee, 0, 20000) &&
+        isNumberInRange(data.targetCalories, 800, 20000) &&
+        isNumberInRange(data.targetProteinGrams, 0, 5000) &&
+        isNumberInRange(data.targetCarbsGrams, 0, 5000) &&
+        isNumberInRange(data.targetFatsGrams, 0, 5000) &&
+        isNumberInRange(data.dailyWaterGoalMl, 500, 10000) &&
+        data.onboardingCompleted is bool &&
+        isValidOptionalUpdatedAt(data);
+    }
+
+    function isValidLoggedMealItem(item) {
+      let itemFields = [
+        'id',
+        'nameAr',
+        'slot',
+        'weightGrams',
+        'caloriesPer100g',
+        'proteinPer100g',
+        'carbsPer100g',
+        'fatsPer100g',
+        'loggedAt'
+      ];
+      return item is map &&
+        item.keys().hasAll(itemFields) &&
+        item.keys().hasOnly(itemFields) &&
+        validString(item.id, 1, 128) &&
+        validString(item.nameAr, 1, 150) &&
+        item.slot is string &&
+        item.slot in ['breakfast', 'lunch', 'dinner', 'snacks'] &&
+        isNumberInRange(item.weightGrams, 0, 10000) &&
+        isNumberInRange(item.caloriesPer100g, 0, 2000) &&
+        isNumberInRange(item.proteinPer100g, 0, 105) &&
+        isNumberInRange(item.carbsPer100g, 0, 105) &&
+        isNumberInRange(item.fatsPer100g, 0, 105) &&
+        (item.loggedAt is timestamp || isValidDateString(item.loggedAt));
+    }
+
+    function isValidDailyLog(data, dateKey) {
+      let requiredFields = ['dateKey', 'items', 'waterMl', 'isPendingSync'];
+      let allowedFields = ['dateKey', 'items', 'waterMl', 'isPendingSync', 'updatedAt'];
+
+      return hasRequiredFields(requiredFields) &&
+        hasOnlyAllowedFields(allowedFields) &&
+        isValidDateKeyFormat(data.dateKey) &&
+        data.dateKey == dateKey &&
+        data.items is list &&
+        data.items.size() <= 150 &&
+        (data.items.size() == 0 || isValidLoggedMealItem(data.items[0])) &&
+        isNumberInRange(data.waterMl, 0, 10000) &&
+        data.isPendingSync is bool &&
+        isValidOptionalUpdatedAt(data);
+    }
+
+    function isValidPortionUnit(unit) {
+      return unit is map &&
+        unit.keys().hasAll(['labelAr', 'gramsPerUnit']) &&
+        unit.keys().hasOnly(['labelAr', 'gramsPerUnit']) &&
+        validString(unit.labelAr, 1, 60) &&
+        isNumberInRange(unit.gramsPerUnit, 0.01, 5000);
+    }
+
+    function isValidCustomMeal(data) {
+      let requiredFields = [
+        'id',
+        'nameAr',
+        'category',
+        'caloriesPer100g',
+        'proteinPer100g',
+        'carbsPer100g',
+        'fatsPer100g',
+        'availableUnits',
+        'isCustomMeal'
+      ];
+      let allowedFields = [
+        'id',
+        'nameAr',
+        'nameEn',
+        'category',
+        'caloriesPer100g',
+        'proteinPer100g',
+        'carbsPer100g',
+        'fatsPer100g',
+        'fiberPer100g',
+        'availableUnits',
+        'isCustomMeal',
+        'ingredientsSummary',
+        'updatedAt'
+      ];
+
+      return hasRequiredFields(requiredFields) &&
+        hasOnlyAllowedFields(allowedFields) &&
+        validString(data.id, 1, 128) &&
+        validString(data.nameAr, 1, 150) &&
+        (!('nameEn' in data) || data.nameEn == null || validString(data.nameEn, 0, 150)) &&
+        data.category is string &&
+        data.category in ['all', 'egyptian', 'bakery', 'protein', 'customMeals'] &&
+        isNumberInRange(data.caloriesPer100g, 0, 2000) &&
+        isNumberInRange(data.proteinPer100g, 0, 105) &&
+        isNumberInRange(data.carbsPer100g, 0, 105) &&
+        isNumberInRange(data.fatsPer100g, 0, 105) &&
+        (!('fiberPer100g' in data) || data.fiberPer100g == null || isNumberInRange(data.fiberPer100g, 0, 105)) &&
+        data.availableUnits is list &&
+        data.availableUnits.size() <= 20 &&
+        (data.availableUnits.size() == 0 || isValidPortionUnit(data.availableUnits[0])) &&
+        data.isCustomMeal is bool &&
+        (!('ingredientsSummary' in data) || data.ingredientsSummary == null || validString(data.ingredientsSummary, 0, 500)) &&
+        isValidOptionalUpdatedAt(data);
+    }
+
+    function isValidWeightEntry(data) {
+      let requiredFields = ['id', 'date', 'weightKg'];
+      let allowedFields = ['id', 'date', 'weightKg', 'updatedAt'];
+
+      return hasRequiredFields(requiredFields) &&
+        hasOnlyAllowedFields(allowedFields) &&
+        validString(data.id, 1, 128) &&
+        (isValidDateString(data.date) || isValidDateKeyFormat(data.date)) &&
+        isNumberInRange(data.weightKg, 25, 350) &&
+        isValidOptionalUpdatedAt(data);
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    // User profile (contains PII - strictly owner-only access)
+    match /users/{userId} {
+      allow read: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidUserProfile(request.resource.data);
+      allow update: if isOwner(userId) && isValidUserProfile(request.resource.data);
+      allow delete: if isOwner(userId);
+
+      // Daily nutrition & water logs
+      match /daily_logs/{dateKey} {
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidDailyLog(request.resource.data, dateKey);
+        allow update: if isOwner(userId) &&
+          isValidDailyLog(request.resource.data, dateKey) &&
+          areImmutableFieldsUnchanged(['dateKey']);
+        allow delete: if isOwner(userId);
+      }
+
+      // User-created custom meals
+      match /custom_meals/{mealId} {
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidCustomMeal(request.resource.data);
+        allow update: if isOwner(userId) &&
+          isValidCustomMeal(request.resource.data) &&
+          areImmutableFieldsUnchanged(['id']);
+        allow delete: if isOwner(userId);
+      }
+
+      // User weight tracking history
+      match /weight_entries/{entryId} {
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidWeightEntry(request.resource.data);
+        allow update: if isOwner(userId) &&
+          isValidWeightEntry(request.resource.data) &&
+          areImmutableFieldsUnchanged(['id']);
+        allow delete: if isOwner(userId);
+      }
+    }
+
+    // Shared nutrition food catalog (non-PII, authenticated read-only)
+    match /foods/{foodId} {
+      allow read: if isAuthenticated();
+      allow write: if false;
+    }
+
+    // Default deny all other paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

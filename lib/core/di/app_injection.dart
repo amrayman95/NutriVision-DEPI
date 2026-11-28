@@ -17,6 +17,8 @@ import '../../features/smart_alternatives/presentation/cubit/meal_recommendation
 import '../../features/smart_alternatives/presentation/cubit/smart_alternative_cubit.dart';
 import '../config/app_config.dart';
 import '../network/dio_client.dart';
+import '../services/firebase_auth_service.dart';
+import '../services/firestore_sync_service.dart';
 import '../services/local_storage_service.dart';
 
 /// Root Dependency Injection & Cross-Module Synchronization container.
@@ -24,26 +26,46 @@ class AppProviders extends StatelessWidget {
   const AppProviders({
     super.key,
     required this.storage,
+    required this.authGateway,
+    required this.cloudSync,
     required this.child,
     this.config = const AppConfig(),
   });
 
   final LocalStorageService storage;
+  final AuthGateway authGateway;
+  final CloudSyncService cloudSync;
   final AppConfig config;
   final Widget child;
 
   @override
   Widget build(BuildContext context) {
     final dio = DioClient().dio;
-    final profileRepo = UserProfileRepository(storage: storage);
-    final diaryRepo = DailyDiaryRepository(storage);
-    final foodDataSource = EgyptianFoodLocalDataSource(storage);
+    String? currentUid() => authGateway.currentUser?.uid;
+
+    final profileRepo = UserProfileRepository(
+      storage: storage,
+      cloudSync: cloudSync,
+    );
+    final diaryRepo = DailyDiaryRepository(
+      storage,
+      cloudSync: cloudSync,
+      uidProvider: currentUid,
+    );
+    final foodDataSource = EgyptianFoodLocalDataSource(
+      storage,
+      cloudSync: cloudSync,
+      uidProvider: currentUid,
+    );
     final smartAltDataSource = SmartAlternativesLocalDataSource(storage);
 
     return MultiBlocProvider(
       providers: [
         BlocProvider<AuthCubit>(
-          create: (_) => AuthCubit(repository: profileRepo)..checkSession(),
+          create: (_) => AuthCubit(
+            repository: profileRepo,
+            authGateway: authGateway,
+          )..checkSession(),
         ),
         BlocProvider<TdeeCalculatorCubit>(
           create: (_) => TdeeCalculatorCubit(repository: profileRepo),
@@ -67,7 +89,11 @@ class AppProviders extends StatelessWidget {
           create: (_) => MealRecommendationCubit(),
         ),
         BlocProvider<AnalyticsCubit>(
-          create: (_) => AnalyticsCubit(storage: storage),
+          create: (_) => AnalyticsCubit(
+            storage: storage,
+            cloudSync: cloudSync,
+            uidProvider: currentUid,
+          ),
         ),
         BlocProvider<DashboardCubit>(
           create: (ctx) => DashboardCubit(
@@ -116,6 +142,7 @@ class _CrossModuleSyncListener extends StatelessWidget {
           listener: (ctx, state) {
             if (state is AuthAuthenticated) {
               ctx.read<TdeeCalculatorCubit>().loadFromProfile(state.profile);
+              ctx.read<DailyDiaryCubit>().loadInitial();
               _syncModules(ctx);
             }
           },

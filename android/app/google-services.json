@@ -1,0 +1,76 @@
+{
+  "project_info": {
+    "project_number": "208831401424",
+    "project_id": "depi-6bb94",
+    "storage_bucket": "depi-6bb94.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:208831401424:android:f6df0464550fcd72d43dd5",
+        "android_client_info": {
+          "package_name": "com.example.flutter_application_1"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "208831401424-bh3eiubpntek339h1gvpo80pheavvdun.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD8RShoZKt6pTwx4JDHMAnh3NZI-DgvVyo"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "208831401424-bh3eiubpntek339h1gvpo80pheavvdun.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:208831401424:android:a383d0a513202e0bd43dd5",
+        "android_client_info": {
+          "package_name": "com.nutrivision.nutrivision"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "208831401424-9t1s9filgmpjh7mjh314qsvciijsag5r.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.nutrivision.nutrivision",
+            "certificate_hash": "8fa9050be0fea0895141cfa8ff82d7402bd931de"
+          }
+        },
+        {
+          "client_id": "208831401424-bh3eiubpntek339h1gvpo80pheavvdun.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD8RShoZKt6pTwx4JDHMAnh3NZI-DgvVyo"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "208831401424-bh3eiubpntek339h1gvpo80pheavvdun.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
