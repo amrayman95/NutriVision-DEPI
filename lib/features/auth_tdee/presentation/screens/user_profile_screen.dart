@@ -1,0 +1,209 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+
+import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_dimensions.dart';
+import '../../../../core/widgets/custom_primary_button.dart';
+import '../../../../core/widgets/macro_badge.dart';
+import '../../domain/entities/user_profile_entity.dart';
+import '../cubit/auth_cubit.dart';
+import '../cubit/tdee_calculator_cubit.dart';
+
+class UserProfileScreen extends StatelessWidget {
+  const UserProfileScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      appBar: AppBar(
+        title: const Text('الملف الشخصي والأهداف'),
+        actions: [
+          IconButton(
+            tooltip: 'تسجيل الخروج',
+            onPressed: () {
+              context.read<AuthCubit>().logout();
+              Navigator.of(context).popUntil((route) => route.isFirst);
+            },
+            icon: const Icon(Icons.logout_rounded, color: AppColors.fats),
+          ),
+        ],
+      ),
+      body: BlocBuilder<TdeeCalculatorCubit, TdeeCalculatorState>(
+        builder: (context, state) {
+          final profile = state.profile;
+          final cubit = context.read<TdeeCalculatorCubit>();
+
+          return ListView(
+            padding: const EdgeInsets.all(AppDimensions.screenPadding),
+            children: [
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: AppColors.surface,
+                  borderRadius:
+                      BorderRadius.circular(AppDimensions.cardBorderRadius),
+                  border: Border.all(color: AppColors.border),
+                ),
+                child: Column(
+                  children: [
+                    CircleAvatar(
+                      radius: 30,
+                      backgroundColor: AppColors.primaryGlow,
+                      child: Text(
+                        profile.name.isNotEmpty ? profile.name[0] : 'ن',
+                        style: const TextStyle(
+                          color: AppColors.primary,
+                          fontSize: 24,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      profile.name,
+                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                            fontWeight: FontWeight.w800,
+                          ),
+                    ),
+                    Text(
+                      profile.email,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            color: AppColors.textSecondary,
+                          ),
+                    ),
+                    const SizedBox(height: 14),
+                    Text(
+                      'الهدف الحالي: ${profile.targetCalories.round()} سعرة يومياً',
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                            color: AppColors.primary,
+                            fontWeight: FontWeight.w700,
+                          ),
+                    ),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: MacroBadge(
+                            label: 'بروتين',
+                            grams: profile.targetProteinGrams,
+                            color: AppColors.protein,
+                            compact: true,
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: MacroBadge(
+                            label: 'كارب',
+                            grams: profile.targetCarbsGrams,
+                            color: AppColors.carbs,
+                            compact: true,
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: MacroBadge(
+                            label: 'دهون',
+                            grams: profile.targetFatsGrams,
+                            color: AppColors.fats,
+                            compact: true,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 14),
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: AppColors.surface,
+                  borderRadius:
+                      BorderRadius.circular(AppDimensions.cardBorderRadius),
+                  border: Border.all(color: AppColors.border),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text('الوزن الحالي'),
+                        Text(
+                          '${profile.weightKg.round()} كجم',
+                          style: const TextStyle(
+                            color: AppColors.primary,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ],
+                    ),
+                    Slider(
+                      value: profile.weightKg.clamp(40, 160),
+                      min: 40,
+                      max: 160,
+                      activeColor: AppColors.primary,
+                      onChanged: (v) =>
+                          cubit.updateInputs(weightKg: v.roundToDouble()),
+                    ),
+                    const SizedBox(height: 8),
+                    const Text('الهدف الغذائي'),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        for (final goal in FitnessGoal.values)
+                          ChoiceChip(
+                            label: Text(goal.labelAr),
+                            selected: profile.goal == goal,
+                            selectedColor: AppColors.primary,
+                            onSelected: (_) => cubit.updateInputs(goal: goal),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    const Text('مستوى النشاط'),
+                    const SizedBox(height: 8),
+                    DropdownButtonFormField<ActivityLevel>(
+                      initialValue: profile.activityLevel,
+                      dropdownColor: AppColors.surface,
+                      items: [
+                        for (final level in ActivityLevel.values)
+                          DropdownMenuItem(
+                            value: level,
+                            child: Text(level.labelAr),
+                          ),
+                      ],
+                      onChanged: (v) {
+                        if (v != null) cubit.updateInputs(activityLevel: v);
+                      },
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 18),
+              CustomPrimaryButton(
+                label: 'حفظ التعديلات',
+                isLoading: state.isSaving,
+                icon: Icons.save_rounded,
+                onPressed: () async {
+                  final updated = await cubit.saveGoalSettings();
+                  if (!context.mounted) return;
+                  await context.read<AuthCubit>().updateSessionProfile(updated);
+                  if (!context.mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('تم تحديث الأهداف والماكروز بنجاح'),
+                    ),
+                  );
+                },
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
