@@ -8,6 +8,7 @@ import 'package:image/image.dart' as img;
 import 'package:image_picker/image_picker.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
+import '../../../../core/services/gemini_api_key_service.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_dimensions.dart';
 import '../../domain/entities/analyzed_meal_entity.dart';
@@ -278,6 +279,106 @@ class _AiScannerScreenState extends State<AiScannerScreen>
     }
   }
 
+  GeminiApiKeyService? _readKeyServiceOrNull() {
+    try {
+      return context.read<GeminiApiKeyService>();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _showGeminiKeyDialog() async {
+    final keyService = _readKeyServiceOrNull();
+    if (keyService == null) return;
+
+    final controller = TextEditingController(
+      text: keyService.isStoredLocally ? keyService.apiKey : '',
+    );
+    final action = await showDialog<String>(
+      context: context,
+      builder: (dialogCtx) {
+        return AlertDialog(
+          backgroundColor: AppColors.surface,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppDimensions.cardBorderRadius),
+            side: const BorderSide(color: AppColors.border),
+          ),
+          title: const Text('تفعيل الذكاء الاصطناعي الحقيقي'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'لتحليل صور الوجبات الحقيقية بدلاً من المعاينة التجريبية، الصق مفتاح Gemini API المجاني من:\nhttps://aistudio.google.com/apikey',
+                style: TextStyle(
+                  color: AppColors.textSecondary,
+                  fontSize: 12,
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                key: const Key('gemini_api_key_input'),
+                controller: controller,
+                obscureText: true,
+                decoration: const InputDecoration(
+                  labelText: 'Gemini API Key',
+                  hintText: 'AIzaSy...',
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            if (keyService.isStoredLocally)
+              TextButton(
+                onPressed: () => Navigator.of(dialogCtx).pop('__CLEAR__'),
+                child: const Text(
+                  'مسح المفتاح',
+                  style: TextStyle(color: AppColors.fats),
+                ),
+              ),
+            TextButton(
+              onPressed: () => Navigator.of(dialogCtx).pop(),
+              child: const Text(
+                'إلغاء',
+                style: TextStyle(color: AppColors.textSecondary),
+              ),
+            ),
+            ElevatedButton(
+              onPressed: () =>
+                  Navigator.of(dialogCtx).pop(controller.text.trim()),
+              style: ElevatedButton.styleFrom(
+                minimumSize: const Size(96, 44),
+              ),
+              child: const Text('حفظ'),
+            ),
+          ],
+        );
+      },
+    );
+    controller.dispose();
+
+    if (!mounted || action == null) return;
+    if (action == '__CLEAR__') {
+      await keyService.clearApiKey();
+      if (mounted) {
+        setState(() {});
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('تم مسح المفتاح والعودة لوضع المعاينة')),
+        );
+      }
+    } else if (action.isNotEmpty) {
+      await keyService.saveApiKey(action);
+      if (mounted) {
+        setState(() {});
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('تم تفعيل Gemini Vision AI الحقيقي بنجاح!'),
+          ),
+        );
+      }
+    }
+  }
+
   void _handleConfirmedMeal(AnalyzedMealEntity meal) {
     if (widget.onMealConfirmed != null) {
       widget.onMealConfirmed!(meal);
@@ -359,7 +460,18 @@ class _AiScannerScreenState extends State<AiScannerScreen>
                               },
                             ),
                           ),
-                          const SizedBox(width: 10),
+                          const SizedBox(width: 8),
+                          _CircularIconAction(
+                            key: const Key('gemini_key_settings_button'),
+                            icon: Icons.vpn_key_rounded,
+                            tooltip: (_readKeyServiceOrNull()?.hasApiKey ?? false)
+                                ? 'AI الحقيقي مُفعّل'
+                                : 'تفعيل مفتاح Gemini AI',
+                            isActive:
+                                _readKeyServiceOrNull()?.hasApiKey ?? false,
+                            onTap: _showGeminiKeyDialog,
+                          ),
+                          const SizedBox(width: 8),
                           _CircularIconAction(
                             icon: _torchOn
                                 ? Icons.flash_on_rounded
@@ -556,6 +668,7 @@ class _AiScannerScreenState extends State<AiScannerScreen>
 
 class _CircularIconAction extends StatelessWidget {
   const _CircularIconAction({
+    super.key,
     required this.icon,
     required this.tooltip,
     required this.onTap,

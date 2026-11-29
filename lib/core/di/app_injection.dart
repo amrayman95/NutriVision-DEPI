@@ -19,6 +19,7 @@ import '../config/app_config.dart';
 import '../network/dio_client.dart';
 import '../services/firebase_auth_service.dart';
 import '../services/firestore_sync_service.dart';
+import '../services/gemini_api_key_service.dart';
 import '../services/local_storage_service.dart';
 
 /// Root Dependency Injection & Cross-Module Synchronization container.
@@ -42,6 +43,7 @@ class AppProviders extends StatelessWidget {
   Widget build(BuildContext context) {
     final dio = DioClient().dio;
     String? currentUid() => authGateway.currentUser?.uid;
+    final keyService = GeminiApiKeyService(storage, config: config);
 
     final profileRepo = UserProfileRepository(
       storage: storage,
@@ -63,23 +65,26 @@ class AppProviders extends StatelessWidget {
       uidProvider: currentUid,
     );
 
-    return MultiBlocProvider(
-      providers: [
-        BlocProvider<AuthCubit>(
-          create: (_) => AuthCubit(
-            repository: profileRepo,
-            authGateway: authGateway,
-          )..checkSession(),
-        ),
-        BlocProvider<TdeeCalculatorCubit>(
-          create: (_) => TdeeCalculatorCubit(repository: profileRepo),
-        ),
-        BlocProvider<AiScannerCubit>(
-          create: (_) => AiScannerInjection.createCubit(
-            config: config,
-            dio: dio,
+    return RepositoryProvider<GeminiApiKeyService>.value(
+      value: keyService,
+      child: MultiBlocProvider(
+        providers: [
+          BlocProvider<AuthCubit>(
+            create: (_) => AuthCubit(
+              repository: profileRepo,
+              authGateway: authGateway,
+            )..checkSession(),
           ),
-        ),
+          BlocProvider<TdeeCalculatorCubit>(
+            create: (_) => TdeeCalculatorCubit(repository: profileRepo),
+          ),
+          BlocProvider<AiScannerCubit>(
+            create: (_) => AiScannerInjection.createCubit(
+              config: config,
+              dio: dio,
+              apiKeyProvider: () => keyService.apiKey,
+            ),
+          ),
         BlocProvider<FoodSearchCubit>(
           create: (_) => FoodSearchCubit(dataSource: foodDataSource),
         ),
@@ -110,6 +115,7 @@ class AppProviders extends StatelessWidget {
         ),
       ],
       child: _CrossModuleSyncListener(child: child),
+    ),
     );
   }
 }

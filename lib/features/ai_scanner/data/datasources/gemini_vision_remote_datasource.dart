@@ -19,15 +19,22 @@ class GeminiVisionRemoteDataSourceImpl implements GeminiVisionRemoteDataSource {
   const GeminiVisionRemoteDataSourceImpl({
     required Dio dio,
     required AppConfig config,
-  }) : this._(dio: dio, config: config);
+    String Function()? apiKeyProvider,
+  }) : this._(
+          dio: dio,
+          config: config,
+          apiKeyProvider: apiKeyProvider,
+        );
 
   const GeminiVisionRemoteDataSourceImpl._({
     required this._dio,
     required this._config,
+    required this._apiKeyProvider,
   });
 
   final Dio _dio;
   final AppConfig _config;
+  final String Function()? _apiKeyProvider;
 
   static const String _nutritionPrompt = '''
 أنت خبير تغذية دقيق. حلل صورة الوجبة المرفقة واستخرج قائمة بجميع المكونات الغذائية الظاهرة فيها.
@@ -85,7 +92,9 @@ class GeminiVisionRemoteDataSourceImpl implements GeminiVisionRemoteDataSource {
   Future<({GeminiMealResponseModel model, bool isDemo})> analyzeMealImage(
     Uint8List compressedJpegBytes,
   ) async {
-    if (!_config.hasGeminiApiKey) {
+    final activeApiKey =
+        (_apiKeyProvider?.call() ?? _config.geminiApiKey).trim();
+    if (activeApiKey.isEmpty) {
       if (_config.allowDemoFallback) {
         await Future<void>.delayed(const Duration(milliseconds: 900));
         return (model: _demoFallbackResponse(), isDemo: true);
@@ -100,7 +109,7 @@ class GeminiVisionRemoteDataSourceImpl implements GeminiVisionRemoteDataSource {
         _config.geminiInteractionsUrl,
         options: Options(
           headers: {
-            'x-goog-api-key': _config.geminiApiKey,
+            'x-goog-api-key': activeApiKey,
             'Content-Type': 'application/json',
             'Api-Revision': _config.geminiApiRevision,
           },

@@ -93,7 +93,13 @@ class AiReviewScreen extends StatelessWidget {
                   _MealHeaderImage(meal: meal),
                   const SizedBox(height: 14),
                   if (meal.isDemoResult) ...[
-                    _DemoModeBanner(),
+                    _DemoModeBanner(
+                      onActivateTap: () {
+                        if (isBottomSheet && Navigator.of(context).canPop()) {
+                          Navigator.of(context).pop();
+                        }
+                      },
+                    ),
                     const SizedBox(height: 12),
                   ],
                   Row(
@@ -355,6 +361,10 @@ class _PlaceholderBanner extends StatelessWidget {
 }
 
 class _DemoModeBanner extends StatelessWidget {
+  const _DemoModeBanner({this.onActivateTap});
+
+  final VoidCallback? onActivateTap;
+
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -376,12 +386,25 @@ class _DemoModeBanner extends StatelessWidget {
           const SizedBox(width: 8),
           Expanded(
             child: Text(
-              'وضع المعاينة التجريبي: مرر GEMINI_API_KEY عند التشغيل لتفعيل التحليل الفعلي.',
+              'وضع المعاينة التجريبي: اضغط أيقونة المفتاح بالأعلى لإدخال Gemini API Key وتفعيل التحليل الحقيقي.',
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
                     color: AppColors.textPrimary,
                   ),
             ),
           ),
+          if (onActivateTap != null) ...[
+            const SizedBox(width: 6),
+            TextButton(
+              onPressed: onActivateTap,
+              child: const Text(
+                'إغلاق',
+                style: TextStyle(
+                  color: AppColors.primary,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ],
         ],
       ),
     );

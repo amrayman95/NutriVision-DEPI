@@ -3,8 +3,11 @@ import 'dart:typed_data';
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:nutrivision/core/config/app_config.dart';
 import 'package:nutrivision/core/errors/exceptions.dart';
 import 'package:nutrivision/core/errors/failures.dart';
+import 'package:nutrivision/core/services/gemini_api_key_service.dart';
+import 'package:nutrivision/core/services/local_storage_service.dart';
 import 'package:nutrivision/features/ai_scanner/data/models/gemini_meal_response_model.dart';
 import 'package:nutrivision/features/ai_scanner/data/models/open_food_facts_product_model.dart';
 import 'package:nutrivision/features/ai_scanner/domain/entities/analyzed_meal_entity.dart';
@@ -127,5 +130,26 @@ void main() {
             .having((s) => s.meal.totalCalories, 'scaled cals', 330),
       ],
     );
+
+    test('GeminiApiKeyService stores, prioritizes, and clears local API key',
+        () async {
+      final storage = InMemoryLocalStorageService();
+      final service = GeminiApiKeyService(
+        storage,
+        config: const AppConfig(geminiApiKey: 'compile_time_key'),
+      );
+
+      expect(service.hasApiKey, isTrue);
+      expect(service.apiKey, 'compile_time_key');
+      expect(service.isStoredLocally, isFalse);
+
+      await service.saveApiKey('  user_saved_key  ');
+      expect(service.apiKey, 'user_saved_key');
+      expect(service.isStoredLocally, isTrue);
+
+      await service.clearApiKey();
+      expect(service.apiKey, 'compile_time_key');
+      expect(service.isStoredLocally, isFalse);
+    });
   });
 }
