@@ -6,6 +6,7 @@ import 'package:firebase_ai/firebase_ai.dart' hide ServerException;
 
 import '../../../../core/config/app_config.dart';
 import '../../../../core/errors/exceptions.dart';
+import '../../../../core/services/ai_usage_quota_service.dart';
 import '../models/gemini_meal_response_model.dart';
 import 'gemini_vision_remote_datasource.dart';
 
@@ -16,18 +17,22 @@ class FirebaseAiVisionRemoteDataSource
     implements GeminiVisionRemoteDataSource {
   const FirebaseAiVisionRemoteDataSource({
     AppConfig config = const AppConfig(),
+    AiUsageQuotaService? quotaService,
     Future<String?> Function(Uint8List jpegBytes)? generateJsonOverride,
   }) : this._(
           config: config,
+          quotaService: quotaService,
           generateJsonOverride: generateJsonOverride,
         );
 
   const FirebaseAiVisionRemoteDataSource._({
     required this._config,
+    required this._quotaService,
     required this._generateJsonOverride,
   });
 
   final AppConfig _config;
+  final AiUsageQuotaService? _quotaService;
   final Future<String?> Function(Uint8List jpegBytes)? _generateJsonOverride;
 
   static const String _nutritionPrompt = '''
@@ -77,6 +82,8 @@ class FirebaseAiVisionRemoteDataSource
     Uint8List compressedJpegBytes,
   ) async {
     try {
+      _quotaService?.ensureQuotaAvailable();
+
       final rawText = _generateJsonOverride != null
           ? await _generateJsonOverride(compressedJpegBytes)
           : await _generateViaFirebaseAi(compressedJpegBytes);
@@ -88,6 +95,7 @@ class FirebaseAiVisionRemoteDataSource
       }
 
       final parsed = GeminiMealResponseModel.fromRawText(rawText);
+      await _quotaService?.consumeOne();
       return (model: parsed, isDemo: false);
     } on AppException {
       rethrow;

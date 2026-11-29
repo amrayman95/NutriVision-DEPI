@@ -5,6 +5,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'core/di/app_injection.dart';
 import 'core/network/dio_client.dart';
+import 'core/services/ai_usage_quota_service.dart';
 import 'core/services/firebase_auth_service.dart';
 import 'core/services/firestore_sync_service.dart';
 import 'core/services/local_storage_service.dart';
@@ -35,6 +36,8 @@ Future<void> main() async {
     debugPrint('Firebase init skipped/fallback: $e');
   }
 
+  final aiQuota = AiUsageQuotaService(storage);
+
   runApp(
     NutriVisionApp(
       storage: storage,
@@ -44,11 +47,13 @@ Future<void> main() async {
       cloudSync: firebaseReady
           ? FirestoreCloudSyncService()
           : const NoOpCloudSyncService(),
-      geminiDataSource:
-          firebaseReady ? const FirebaseAiVisionRemoteDataSource() : null,
+      geminiDataSource: firebaseReady
+          ? FirebaseAiVisionRemoteDataSource(quotaService: aiQuota)
+          : null,
       globalFoodRemoteDataSource: GlobalFoodRemoteDataSourceImpl(
         dio: DioClient().dio,
         enableFirebaseAi: firebaseReady,
+        quotaService: aiQuota,
       ),
     ),
   );

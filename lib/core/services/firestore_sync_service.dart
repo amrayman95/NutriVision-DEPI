@@ -11,7 +11,10 @@ abstract interface class CloudSyncService {
   Future<UserProfileEntity?> fetchUserProfile(String uid);
   Future<void> saveUserProfile(String uid, UserProfileEntity profile);
 
-  Future<Map<String, DailyLogEntity>> fetchDailyLogs(String uid);
+  Future<Map<String, DailyLogEntity>> fetchDailyLogs(
+    String uid, {
+    int recentDaysLimit = 30,
+  });
   Future<void> saveDailyLog(String uid, DailyLogEntity log);
 
   Future<List<FoodItemEntity>> fetchCustomMeals(String uid);
@@ -59,9 +62,17 @@ class FirestoreCloudSyncService implements CloudSyncService {
   }
 
   @override
-  Future<Map<String, DailyLogEntity>> fetchDailyLogs(String uid) async {
+  Future<Map<String, DailyLogEntity>> fetchDailyLogs(
+    String uid, {
+    int recentDaysLimit = 30,
+  }) async {
     try {
-      final snapshot = await _userDoc(uid).collection('daily_logs').get();
+      final safeLimit = recentDaysLimit.clamp(1, 365);
+      final snapshot = await _userDoc(uid)
+          .collection('daily_logs')
+          .orderBy(FieldPath.documentId, descending: true)
+          .limit(safeLimit)
+          .get();
       final logs = <String, DailyLogEntity>{};
       for (final doc in snapshot.docs) {
         final data = doc.data();
@@ -170,7 +181,10 @@ class NoOpCloudSyncService implements CloudSyncService {
   const NoOpCloudSyncService();
 
   @override
-  Future<Map<String, DailyLogEntity>> fetchDailyLogs(String uid) async =>
+  Future<Map<String, DailyLogEntity>> fetchDailyLogs(
+    String uid, {
+    int recentDaysLimit = 30,
+  }) async =>
       const {};
 
   @override

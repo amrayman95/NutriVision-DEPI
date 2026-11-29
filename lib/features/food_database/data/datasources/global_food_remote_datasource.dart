@@ -6,6 +6,7 @@ import 'package:firebase_ai/firebase_ai.dart' hide ServerException;
 
 import '../../../../core/config/app_config.dart';
 import '../../../../core/errors/exceptions.dart';
+import '../../../../core/services/ai_usage_quota_service.dart';
 import '../../domain/entities/food_item_entity.dart';
 
 abstract interface class GlobalFoodRemoteDataSource {
@@ -34,11 +35,13 @@ class GlobalFoodRemoteDataSourceImpl implements GlobalFoodRemoteDataSource {
     required Dio dio,
     AppConfig config = const AppConfig(),
     bool enableFirebaseAi = true,
+    AiUsageQuotaService? quotaService,
     Future<String?> Function(String query)? generateJsonOverride,
   }) : this._(
           dio: dio,
           config: config,
           enableFirebaseAi: enableFirebaseAi,
+          quotaService: quotaService,
           generateJsonOverride: generateJsonOverride,
         );
 
@@ -46,12 +49,14 @@ class GlobalFoodRemoteDataSourceImpl implements GlobalFoodRemoteDataSource {
     required this._dio,
     required this._config,
     required this._enableFirebaseAi,
+    required this._quotaService,
     required this._generateJsonOverride,
   });
 
   final Dio _dio;
   final AppConfig _config;
   final bool _enableFirebaseAi;
+  final AiUsageQuotaService? _quotaService;
   final Future<String?> Function(String query)? _generateJsonOverride;
 
   @override
@@ -105,6 +110,8 @@ class GlobalFoodRemoteDataSourceImpl implements GlobalFoodRemoteDataSource {
     }
 
     try {
+      _quotaService?.ensureQuotaAvailable();
+
       final rawText = _generateJsonOverride != null
           ? await _generateJsonOverride(trimmed)
           : await _queryGeminiForFoods(trimmed);
@@ -113,7 +120,9 @@ class GlobalFoodRemoteDataSourceImpl implements GlobalFoodRemoteDataSource {
         throw const ServerException('لم يرجع البحث الذكي نتائج لهذه الأكلة.');
       }
 
-      return _parseAiFoodList(rawText);
+      final parsed = _parseAiFoodList(rawText);
+      await _quotaService?.consumeOne();
+      return parsed;
     } on AppException {
       rethrow;
     } on FirebaseAIException catch (e) {

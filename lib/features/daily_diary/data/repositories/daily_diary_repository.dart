@@ -7,25 +7,36 @@ import '../../domain/entities/daily_log_entity.dart';
 /// Offline-first Daily Diary repository using Hive storage + Cloud Firestore
 /// sync under `users/{uid}/daily_logs/{dateKey}`.
 class DailyDiaryRepository {
-  const DailyDiaryRepository(
+  DailyDiaryRepository(
     LocalStorageService storage, {
     CloudSyncService cloudSync = const NoOpCloudSyncService(),
     String? Function()? uidProvider,
+    Duration remoteSyncTtl = const Duration(minutes: 5),
+    DateTime Function()? nowProvider,
   }) : this._(
           storage,
           cloudSync: cloudSync,
           uidProvider: uidProvider,
+          remoteSyncTtl: remoteSyncTtl,
+          nowProvider: nowProvider,
         );
 
-  const DailyDiaryRepository._(
+  DailyDiaryRepository._(
     this._storage, {
     required this._cloudSync,
     required this._uidProvider,
+    required this._remoteSyncTtl,
+    required this._nowProvider,
   });
 
   final LocalStorageService _storage;
   final CloudSyncService _cloudSync;
   final String? Function()? _uidProvider;
+  final Duration _remoteSyncTtl;
+  final DateTime Function()? _nowProvider;
+
+  String? _lastSyncedUid;
+  DateTime? _lastRemoteSyncAt;
 
   static const String _logsMapKey = 'daily_logs_v1';
   static const String _seedCleanupKey = 'daily_logs_seed_cleanup_v2';
@@ -39,6 +50,7 @@ class DailyDiaryRepository {
 
   Future<Map<String, DailyLogEntity>> loadAllLogs({
     bool seedIfEmpty = false,
+    bool forceRemoteSync = false,
   }) async {
     var localLogs = _readLocalLogs();
 
@@ -66,16 +78,26 @@ class DailyDiaryRepository {
       await _storage.setString(_seedCleanupKey, 'true');
     }
 
-    // Merge remote Firestore logs if user is authenticated.
+    // Merge recent remote Firestore logs only when sync TTL has elapsed or forced.
     final uid = _uidProvider?.call();
     if (uid != null && uid.isNotEmpty) {
-      final remoteLogs = await _cloudSync.fetchDailyLogs(uid);
-      if (remoteLogs.isNotEmpty) {
-        localLogs = {
-          ...localLogs,
-          ...remoteLogs,
-        };
-        await _saveAll(localLogs);
+      final now = _nowProvider?.call() ?? DateTime.now();
+      final shouldSync = forceRemoteSync ||
+          _lastSyncedUid != uid ||
+          _lastRemoteSyncAt == null ||
+          now.difference(_lastRemoteSyncAt!) >= _remoteSyncTtl;
+
+      if (shouldSync) {
+        final remoteLogs = await _cloudSync.fetchDailyLogs(uid);
+        _lastSyncedUid = uid;
+        _lastRemoteSyncAt = now;
+        if (remoteLogs.isNotEmpty) {
+          localLogs = {
+            ...localLogs,
+            ...remoteLogs,
+          };
+          await _saveAll(localLogs);
+        }
       }
     }
 
