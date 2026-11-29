@@ -206,4 +206,21 @@ class AuthCubit extends Cubit<AuthState> {
     await _repository.logout();
     if (!isClosed) emit(const AuthUnauthenticated());
   }
+
+  /// Permanently deletes cloud user records, Firebase Auth account, and local
+  /// cached user data. Returns `null` on success or a localized error message.
+  Future<String?> deleteAccount() async {
+    final uid = _authGateway.currentUser?.uid ?? _repository.getSavedUid();
+    try {
+      await _repository.deleteCloudUserData(uid: uid);
+      await _authGateway.deleteAccount();
+      await _repository.clearAllLocalUserData();
+      if (!isClosed) emit(const AuthUnauthenticated());
+      return null;
+    } on AuthFailureException catch (e) {
+      return e.message;
+    } catch (_) {
+      return 'تعذر حذف الحساب حالياً. حاول مرة أخرى.';
+    }
+  }
 }

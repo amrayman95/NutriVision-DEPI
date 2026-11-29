@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -25,7 +26,7 @@ import '../services/local_storage_service.dart';
 import '../theme/theme_cubit.dart';
 
 /// Root Dependency Injection & Cross-Module Synchronization container.
-class AppProviders extends StatelessWidget {
+class AppProviders extends StatefulWidget {
   const AppProviders({
     super.key,
     required this.storage,
@@ -46,63 +47,78 @@ class AppProviders extends StatelessWidget {
   final Widget child;
 
   @override
+  State<AppProviders> createState() => _AppProvidersState();
+}
+
+class _AppProvidersState extends State<AppProviders> {
+  late final Dio _dio;
+  late final UserProfileRepository _profileRepo;
+  late final DailyDiaryRepository _diaryRepo;
+  late final EgyptianFoodLocalDataSource _foodDataSource;
+  late final SmartAlternativesLocalDataSource _smartAltDataSource;
+
+  String? _currentUid() => widget.authGateway.currentUser?.uid;
+
+  @override
+  void initState() {
+    super.initState();
+    _dio = DioClient().dio;
+    _profileRepo = UserProfileRepository(
+      storage: widget.storage,
+      cloudSync: widget.cloudSync,
+    );
+    _diaryRepo = DailyDiaryRepository(
+      widget.storage,
+      cloudSync: widget.cloudSync,
+      uidProvider: _currentUid,
+    );
+    _foodDataSource = EgyptianFoodLocalDataSource(
+      widget.storage,
+      cloudSync: widget.cloudSync,
+      uidProvider: _currentUid,
+    );
+    _smartAltDataSource = SmartAlternativesLocalDataSource(
+      widget.storage,
+      cloudSync: widget.cloudSync,
+      uidProvider: _currentUid,
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final dio = DioClient().dio;
-    String? currentUid() => authGateway.currentUser?.uid;
-
-    final profileRepo = UserProfileRepository(
-      storage: storage,
-      cloudSync: cloudSync,
-    );
-    final diaryRepo = DailyDiaryRepository(
-      storage,
-      cloudSync: cloudSync,
-      uidProvider: currentUid,
-    );
-    final foodDataSource = EgyptianFoodLocalDataSource(
-      storage,
-      cloudSync: cloudSync,
-      uidProvider: currentUid,
-    );
-    final smartAltDataSource = SmartAlternativesLocalDataSource(
-      storage,
-      cloudSync: cloudSync,
-      uidProvider: currentUid,
-    );
-
     return MultiBlocProvider(
       providers: [
         BlocProvider<ThemeCubit>(
-          create: (_) => ThemeCubit(storage),
+          create: (_) => ThemeCubit(widget.storage),
         ),
         BlocProvider<AuthCubit>(
           create: (_) => AuthCubit(
-            repository: profileRepo,
-            authGateway: authGateway,
+            repository: _profileRepo,
+            authGateway: widget.authGateway,
           )..checkSession(),
         ),
         BlocProvider<TdeeCalculatorCubit>(
-          create: (_) => TdeeCalculatorCubit(repository: profileRepo),
+          create: (_) => TdeeCalculatorCubit(repository: _profileRepo),
         ),
         BlocProvider<AiScannerCubit>(
           create: (_) => AiScannerInjection.createCubit(
-            config: config,
-            dio: dio,
-            geminiDataSource: geminiDataSource,
+            config: widget.config,
+            dio: _dio,
+            geminiDataSource: widget.geminiDataSource,
           ),
         ),
         BlocProvider<FoodSearchCubit>(
           create: (_) => FoodSearchCubit(
-            dataSource: foodDataSource,
-            remoteDataSource: globalFoodRemoteDataSource,
+            dataSource: _foodDataSource,
+            remoteDataSource: widget.globalFoodRemoteDataSource,
           ),
         ),
         BlocProvider<DailyDiaryCubit>(
-          create: (_) => DailyDiaryCubit(repository: diaryRepo)..loadInitial(),
+          create: (_) => DailyDiaryCubit(repository: _diaryRepo)..loadInitial(),
         ),
         BlocProvider<SmartAlternativeCubit>(
           create: (_) =>
-              SmartAlternativeCubit(dataSource: smartAltDataSource)
+              SmartAlternativeCubit(dataSource: _smartAltDataSource)
                 ..loadFavorites(),
         ),
         BlocProvider<MealRecommendationCubit>(
@@ -110,9 +126,9 @@ class AppProviders extends StatelessWidget {
         ),
         BlocProvider<AnalyticsCubit>(
           create: (_) => AnalyticsCubit(
-            storage: storage,
-            cloudSync: cloudSync,
-            uidProvider: currentUid,
+            storage: widget.storage,
+            cloudSync: widget.cloudSync,
+            uidProvider: _currentUid,
           )..loadWeightHistory(),
         ),
         BlocProvider<DashboardCubit>(
@@ -123,7 +139,7 @@ class AppProviders extends StatelessWidget {
           ),
         ),
       ],
-      child: _CrossModuleSyncListener(child: child),
+      child: _CrossModuleSyncListener(child: widget.child),
     );
   }
 }

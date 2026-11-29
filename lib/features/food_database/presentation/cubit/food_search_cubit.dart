@@ -56,6 +56,7 @@ class FoodSearchState extends Equatable {
   List<Object?> get props => [
         query,
         selectedCategory,
+        results.length,
         results,
         remoteResults,
         isSearching,

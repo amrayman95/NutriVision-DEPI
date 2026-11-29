@@ -47,7 +47,7 @@ service cloud.firestore {
     //   - id: string (required, immutable, 1..128 chars)
     //   - nameAr: string (required, 1..150 chars)
     //   - nameEn: string | null (optional, <= 150 chars if string)
-    //   - category: string (required, in ['all', 'egyptian', 'bakery', 'protein', 'customMeals'])
+    //   - category: string (required, in ['all', 'egyptian', 'bakery', 'protein', 'dairy', 'fruitsVeg', 'fatsNuts', 'fastFood', 'drinksSnacks', 'customMeals'])
     //   - caloriesPer100g: number (required, 0..2000)
     //   - proteinPer100g: number (required, 0..105)
     //   - carbsPer100g: number (required, 0..105)
@@ -282,7 +282,7 @@ service cloud.firestore {
         validString(data.nameAr, 1, 150) &&
         (!('nameEn' in data) || data.nameEn == null || validString(data.nameEn, 0, 150)) &&
         data.category is string &&
-        data.category in ['all', 'egyptian', 'bakery', 'protein', 'customMeals'] &&
+        data.category in ['all', 'egyptian', 'bakery', 'protein', 'dairy', 'fruitsVeg', 'fatsNuts', 'fastFood', 'drinksSnacks', 'customMeals'] &&
         isNumberInRange(data.caloriesPer100g, 0, 2000) &&
         isNumberInRange(data.proteinPer100g, 0, 105) &&
         isNumberInRange(data.carbsPer100g, 0, 105) &&

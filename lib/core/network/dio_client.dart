@@ -16,7 +16,7 @@ class DioClient {
             sendTimeout: const Duration(seconds: 30),
             headers: const {
               'Accept': 'application/json',
-              'User-Agent': 'NutriVision-DEPI/1.0 (Flutter)',
+              'User-Agent': 'NutriVision/1.0 (Flutter)',
             },
           ),
         ) {

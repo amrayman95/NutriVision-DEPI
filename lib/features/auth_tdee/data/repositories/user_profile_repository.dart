@@ -63,8 +63,8 @@ class UserProfileRepository {
   }
 
   UserProfileEntity createDefaultProfile({
-    String name = 'عمرو أيمن',
-    String email = 'amr@nutrivision.app',
+    String name = 'مستخدم NutriVision',
+    String email = 'user@nutrivision.app',
   }) {
     return _calculateTdeeUseCase(
       name: name,
@@ -94,5 +94,30 @@ class UserProfileRepository {
 
   Future<void> logout() async {
     await setSession(loggedIn: false);
+  }
+
+  Future<void> deleteCloudUserData({String? uid}) async {
+    final targetUid = uid ?? getSavedUid();
+    if (targetUid == null || targetUid.isEmpty) return;
+    try {
+      await _cloudSync.deleteAllUserData(targetUid);
+    } catch (_) {
+      // Best-effort cloud purge; continue account deletion.
+    }
+  }
+
+  Future<void> clearAllLocalUserData() async {
+    for (final key in const [
+      _profileKey,
+      _loggedInKey,
+      _uidKey,
+      'daily_logs_v1',
+      'custom_meals_v1',
+      'favorite_foods_v2',
+      'weight_history_v1',
+      'ai_daily_usage_v1',
+    ]) {
+      await _storage.remove(key);
+    }
   }
 }

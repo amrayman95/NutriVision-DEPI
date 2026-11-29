@@ -26,6 +26,8 @@ abstract interface class CloudSyncService {
 
   Future<List<WeightEntryEntity>> fetchWeightEntries(String uid);
   Future<void> saveWeightEntry(String uid, WeightEntryEntity entry);
+
+  Future<void> deleteAllUserData(String uid);
 }
 
 /// Real Cloud Firestore implementation under `users/{uid}/...` in `depi-6bb94`.
@@ -174,11 +176,34 @@ class FirestoreCloudSyncService implements CloudSyncService {
       SetOptions(merge: true),
     );
   }
+
+  @override
+  Future<void> deleteAllUserData(String uid) async {
+    const subcollections = [
+      'daily_logs',
+      'custom_meals',
+      'favorites',
+      'weight_entries',
+    ];
+    for (final name in subcollections) {
+      final snap = await _userDoc(uid).collection(name).get();
+      if (snap.docs.isEmpty) continue;
+      final batch = _firestore.batch();
+      for (final doc in snap.docs) {
+        batch.delete(doc.reference);
+      }
+      await batch.commit();
+    }
+    await _userDoc(uid).delete();
+  }
 }
 
 /// No-op sync service used in tests or offline desktop environments.
 class NoOpCloudSyncService implements CloudSyncService {
   const NoOpCloudSyncService();
+
+  @override
+  Future<void> deleteAllUserData(String uid) async {}
 
   @override
   Future<Map<String, DailyLogEntity>> fetchDailyLogs(

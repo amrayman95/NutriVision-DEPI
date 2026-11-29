@@ -23,11 +23,15 @@ class AiScannerScreen extends StatefulWidget {
   const AiScannerScreen({
     super.key,
     this.onMealConfirmed,
+    this.isActive = true,
   });
 
   /// Hook for Module 1 / Daily Diary integration when user taps
   /// "إضافة إلى يومياتي".
   final ValueChanged<AnalyzedMealEntity>? onMealConfirmed;
+
+  /// Only initializes heavy camera/barcode hardware when the tab is active.
+  final bool isActive;
 
   @override
   State<AiScannerScreen> createState() => _AiScannerScreenState();
@@ -49,7 +53,19 @@ class _AiScannerScreenState extends State<AiScannerScreen>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _initForMode(context.read<AiScannerCubit>().state.mode);
+    if (widget.isActive) {
+      _initForMode(context.read<AiScannerCubit>().state.mode);
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant AiScannerScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!oldWidget.isActive && widget.isActive) {
+      _initForMode(context.read<AiScannerCubit>().state.mode);
+    } else if (oldWidget.isActive && !widget.isActive) {
+      _disposeHardwareControllers();
+    }
   }
 
   @override
@@ -58,7 +74,7 @@ class _AiScannerScreenState extends State<AiScannerScreen>
         state == AppLifecycleState.paused) {
       _disposeHardwareControllers();
     } else if (state == AppLifecycleState.resumed) {
-      if (mounted) {
+      if (mounted && widget.isActive) {
         _initForMode(context.read<AiScannerCubit>().state.mode);
       }
     }
@@ -145,7 +161,7 @@ class _AiScannerScreenState extends State<AiScannerScreen>
 
       final controller = CameraController(
         backCamera,
-        ResolutionPreset.high,
+        ResolutionPreset.medium,
         enableAudio: false,
         imageFormatGroup: ImageFormatGroup.jpeg,
       );
@@ -214,7 +230,12 @@ class _AiScannerScreenState extends State<AiScannerScreen>
   Future<void> _pickFromGallery() async {
     final cubit = context.read<AiScannerCubit>();
     try {
-      final picked = await _imagePicker.pickImage(source: ImageSource.gallery);
+      final picked = await _imagePicker.pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 1024,
+        maxHeight: 1024,
+        imageQuality: 80,
+      );
       if (picked == null) return;
       final bytes = await picked.readAsBytes();
       if (!mounted) return;
@@ -289,7 +310,8 @@ class _AiScannerScreenState extends State<AiScannerScreen>
               if (!isAnalyzing)
                 ScanningFrameOverlay(
                   mode: state.mode,
-                  isAnimating: state.mode == ScannerMode.barcodeScanner &&
+                  isAnimating: widget.isActive &&
+                      state.mode == ScannerMode.barcodeScanner &&
                       !_cameraUnavailable,
                 ),
 

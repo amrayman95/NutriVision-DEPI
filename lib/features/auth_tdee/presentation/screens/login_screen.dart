@@ -17,8 +17,8 @@ class LoginScreen extends StatefulWidget {
 
 class _LoginScreenState extends State<LoginScreen> {
   final _formKey = GlobalKey<FormState>();
-  final _emailController = TextEditingController(text: 'amr@nutrivision.app');
-  final _passwordController = TextEditingController(text: '123456');
+  final _emailController = TextEditingController();
+  final _passwordController = TextEditingController();
   bool _obscurePassword = true;
 
   @override
@@ -107,6 +107,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       child: Column(
                         children: [
                           CustomTextField(
+                            key: const Key('login_email_input'),
                             controller: _emailController,
                             labelText: 'البريد الإلكتروني',
                             hintText: 'name@example.com',
@@ -115,6 +116,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           ),
                           const SizedBox(height: 14),
                           CustomTextField(
+                            key: const Key('login_password_input'),
                             controller: _passwordController,
                             labelText: 'كلمة المرور',
                             prefixIcon: Icons.lock_outline_rounded,

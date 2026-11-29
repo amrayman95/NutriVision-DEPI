@@ -62,6 +62,9 @@ class _RecordingCloudSync implements CloudSyncService {
 
   @override
   Future<void> saveWeightEntry(String uid, WeightEntryEntity entry) async {}
+
+  @override
+  Future<void> deleteAllUserData(String uid) async {}
 }
 
 void main() {

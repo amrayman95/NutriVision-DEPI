@@ -24,6 +24,14 @@ void main() {
 
     // 1. Module 1: LoginScreen renders & authenticates
     expect(find.text('أهلاً بك في NutriVision'), findsOneWidget);
+    await tester.enterText(
+      find.byKey(const Key('login_email_input')),
+      'tester@nutrivision.app',
+    );
+    await tester.enterText(
+      find.byKey(const Key('login_password_input')),
+      'secret123',
+    );
     await tester.tap(find.byKey(const Key('login_submit_button')));
     await tester.pumpAndSettle();
 

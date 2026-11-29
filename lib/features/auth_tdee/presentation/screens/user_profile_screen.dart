@@ -226,6 +226,63 @@ class UserProfileScreen extends StatelessWidget {
                   ],
                 ),
               ),
+              const SizedBox(height: 14),
+              Material(
+                color: context.surfaceColor,
+                shape: RoundedRectangleBorder(
+                  borderRadius:
+                      BorderRadius.circular(AppDimensions.cardBorderRadius),
+                  side: BorderSide(color: context.borderColor),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(14, 14, 14, 4),
+                      child: Text(
+                        'الخصوصية والحساب',
+                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.w700,
+                              color: context.textPrimaryColor,
+                            ),
+                      ),
+                    ),
+                    ListTile(
+                      leading: const Icon(
+                        Icons.privacy_tip_outlined,
+                        color: AppColors.primary,
+                      ),
+                      title: const Text('سياسة الخصوصية وإخلاء المسؤولية الطبية'),
+                      trailing: const Icon(Icons.chevron_right_rounded),
+                      onTap: () => _showPrivacyDialog(context),
+                    ),
+                    Divider(height: 1, color: context.borderColor),
+                    ListTile(
+                      key: const Key('delete_account_button'),
+                      leading: const Icon(
+                        Icons.delete_forever_rounded,
+                        color: AppColors.fats,
+                      ),
+                      title: const Text(
+                        'حذف الحساب نهائياً',
+                        style: TextStyle(
+                          color: AppColors.fats,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      subtitle: Text(
+                        'يمسح حسابك وسجلاتك من السحابة والجهاز',
+                        style: TextStyle(
+                          color: context.textSecondaryColor,
+                          fontSize: 12,
+                        ),
+                      ),
+                      onTap: () => _confirmDeleteAccount(context),
+                    ),
+                  ],
+                ),
+              ),
               const SizedBox(height: 18),
               CustomPrimaryButton(
                 label: 'حفظ التعديلات',
@@ -248,5 +305,63 @@ class UserProfileScreen extends StatelessWidget {
         },
       ),
     );
+  }
+
+  Future<void> _showPrivacyDialog(BuildContext context) {
+    return showDialog<void>(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        title: const Text('سياسة الخصوصية وإخلاء المسؤولية'),
+        content: const SingleChildScrollView(
+          child: Text(
+            '• الخصوصية: بيانات حسابك، أهدافك، يومياتك، وأوزانك محفوظة لك وحدك بشكل آمن عبر Firebase ولا يتم مشاركتها مع أي طرف ثالث أو استخدامها للإعلانات.\n\n'
+            '• تحليل الصور: صور الوجبات تُعالج فقط لتقدير المكونات والسعرات عبر الذكاء الاصطناعي ولا يتم الاحتفاظ بها كملفات عامة.\n\n'
+            '• إخلاء المسؤولية الطبية: القيم الغذائية والسعرات المحسوبة في NutriVision هي تقديرات استرشادية لمتابعة نمط الحياة الصحي واللياقة، ولا تُعد بديلاً عن استشارة الطبيب أو أخصائي التغذية العلاجية في الحالات المرضية.',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogCtx).pop(),
+            child: const Text('فهمت'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _confirmDeleteAccount(BuildContext context) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        title: const Text('تأكيد حذف الحساب'),
+        content: const Text(
+          'هل أنت متأكد من رغبتك في حذف حسابك نهائياً؟ سيتم مسح جميع وجباتك اليومية، أوزانك، وأهدافك من السحابة ومن هذا الجهاز ولا يمكن التراجع عن هذه الخطوة.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogCtx).pop(false),
+            child: const Text('إلغاء'),
+          ),
+          TextButton(
+            key: const Key('confirm_delete_account_button'),
+            onPressed: () => Navigator.of(dialogCtx).pop(true),
+            style: TextButton.styleFrom(foregroundColor: AppColors.fats),
+            child: const Text('نعم، احذف الحساب'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !context.mounted) return;
+    final authCubit = context.read<AuthCubit>();
+    final messenger = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context);
+
+    final error = await authCubit.deleteAccount();
+    if (error != null) {
+      messenger.showSnackBar(SnackBar(content: Text(error)));
+      return;
+    }
+    navigator.popUntil((route) => route.isFirst);
   }
 }

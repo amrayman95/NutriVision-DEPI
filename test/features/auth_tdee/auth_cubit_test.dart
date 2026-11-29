@@ -128,5 +128,39 @@ void main() {
         AuthAuthenticated(sampleProfile, uid: 'uid_cached'),
       ],
     );
+
+    blocTest<AuthCubit, AuthState>(
+      'deleteAccount deletes cloud data, deletes auth account, clears storage, and emits AuthUnauthenticated',
+      build: () {
+        when(() => mockGateway.currentUser).thenReturn(
+          const AuthSessionUser(
+            uid: 'uid_del',
+            email: 'tester@nutrivision.app',
+            displayName: 'Tester',
+          ),
+        );
+        when(() => mockCloudSync.deleteAllUserData('uid_del'))
+            .thenAnswer((_) async {});
+        when(() => mockGateway.deleteAccount()).thenAnswer((_) async {});
+        return AuthCubit(repository: repository, authGateway: mockGateway);
+      },
+      setUp: () async {
+        await repository.saveProfile(sampleProfile, uid: 'uid_del');
+        await repository.setSession(loggedIn: true, uid: 'uid_del');
+        await storage.setString('daily_logs_v1', '{"2026-11-29":{}}');
+      },
+      act: (cubit) async {
+        final err = await cubit.deleteAccount();
+        expect(err, isNull);
+      },
+      expect: () => [const AuthUnauthenticated()],
+      verify: (_) {
+        verify(() => mockCloudSync.deleteAllUserData('uid_del')).called(1);
+        verify(() => mockGateway.deleteAccount()).called(1);
+        expect(repository.isLoggedIn(), isFalse);
+        expect(repository.getSavedProfile(), isNull);
+        expect(storage.getString('daily_logs_v1'), isNull);
+      },
+    );
   });
 }

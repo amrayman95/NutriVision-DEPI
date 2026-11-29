@@ -44,6 +44,8 @@ abstract interface class AuthGateway {
   Future<AuthSessionUser> signInWithGoogle();
 
   Future<void> signOut();
+
+  Future<void> deleteAccount();
 }
 
 /// Real Firebase Auth + Gmail Google Sign-In (google_sign_in 7.2.0 API).
@@ -169,6 +171,27 @@ class FirebaseAuthGateway implements AuthGateway {
     await _auth.signOut();
   }
 
+  @override
+  Future<void> deleteAccount() async {
+    final user = _auth.currentUser;
+    if (user == null) return;
+    try {
+      await user.delete();
+      if (!kIsWeb && _googleInitialized) {
+        try {
+          await GoogleSignIn.instance.signOut();
+        } catch (_) {}
+      }
+    } on FirebaseAuthException catch (e) {
+      if (e.code == 'requires-recent-login') {
+        throw const AuthFailureException(
+          'لدواعي الأمان، يرجى تسجيل الخروج ثم تسجيل الدخول مجدداً قبل حذف الحساب.',
+        );
+      }
+      throw AuthFailureException(_mapFirebaseError(e));
+    }
+  }
+
   AuthSessionUser? _mapUser(User? user) {
     if (user == null) return null;
     final email = user.email ?? '';
@@ -238,14 +261,19 @@ class LocalFallbackAuthGateway implements AuthGateway {
   Future<AuthSessionUser> signInWithGoogle() async {
     _user = const AuthSessionUser(
       uid: 'local_google_user',
-      email: 'amrayman@gmail.com',
-      displayName: 'عمرو أيمن',
+      email: 'user@nutrivision.app',
+      displayName: 'NutriVision User',
     );
     return _user!;
   }
 
   @override
   Future<void> signOut() async {
+    _user = null;
+  }
+
+  @override
+  Future<void> deleteAccount() async {
     _user = null;
   }
 }

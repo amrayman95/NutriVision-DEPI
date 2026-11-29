@@ -124,6 +124,14 @@ void main() {
         await tester.pumpAndSettle();
 
         // Log in & finish 3-step onboarding
+        await tester.enterText(
+          find.byKey(const Key('login_email_input')),
+          'tester@nutrivision.app',
+        );
+        await tester.enterText(
+          find.byKey(const Key('login_password_input')),
+          'secret123',
+        );
         await tester.tap(find.byKey(const Key('login_submit_button')));
         await tester.pumpAndSettle();
         await tester.tap(find.byKey(const Key('onboarding_next_button')));

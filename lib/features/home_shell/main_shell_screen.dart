@@ -19,32 +19,45 @@ class MainShellScreen extends StatefulWidget {
 
 class _MainShellScreenState extends State<MainShellScreen> {
   int _selectedIndex = 0;
+  final Set<int> _visitedTabs = {0};
 
   void _selectTab(int index) {
-    setState(() => _selectedIndex = index);
+    setState(() {
+      _selectedIndex = index;
+      _visitedTabs.add(index);
+    });
   }
 
   @override
   Widget build(BuildContext context) {
     final pages = [
       HomeDashboardScreen(onNavigateToTab: _selectTab),
-      const DailyDiaryScreen(),
-      AiScannerScreen(
-        onMealConfirmed: (meal) async {
-          await context.read<DailyDiaryCubit>().addAnalyzedMeal(meal);
-          if (!context.mounted) return;
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                'تمت إضافة "${meal.mealNameAr}" (${meal.totalCalories.round()} سعرة) إلى يومياتك!',
-              ),
-            ),
-          );
-          _selectTab(1);
-        },
-      ),
-      const FoodSearchScreen(),
-      const SmartAlternativesScreen(),
+      _visitedTabs.contains(1)
+          ? const DailyDiaryScreen()
+          : const SizedBox.shrink(),
+      _visitedTabs.contains(2)
+          ? AiScannerScreen(
+              isActive: _selectedIndex == 2,
+              onMealConfirmed: (meal) async {
+                await context.read<DailyDiaryCubit>().addAnalyzedMeal(meal);
+                if (!context.mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      'تمت إضافة "${meal.mealNameAr}" (${meal.totalCalories.round()} سعرة) إلى يومياتك!',
+                    ),
+                  ),
+                );
+                _selectTab(1);
+              },
+            )
+          : const SizedBox.shrink(),
+      _visitedTabs.contains(3)
+          ? const FoodSearchScreen()
+          : const SizedBox.shrink(),
+      _visitedTabs.contains(4)
+          ? const SmartAlternativesScreen()
+          : const SizedBox.shrink(),
     ];
 
     return Scaffold(
