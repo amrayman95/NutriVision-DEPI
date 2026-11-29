@@ -222,26 +222,45 @@ class DailyDiaryCubit extends Cubit<DailyDiaryState> {
     );
   }
 
-  Future<void> syncNow() async {
+  Future<bool> syncNow() async {
     emit(state.copyWith(isSyncing: true));
-    await Future<void>.delayed(const Duration(milliseconds: 450));
     await _repository.markAllSynced();
-    final all = await _repository.loadAllLogs(seedIfEmpty: false);
+    final all = await _repository.loadAllLogs(
+      seedIfEmpty: false,
+      forceRemoteSync: true,
+    );
+    if (isClosed) return false;
     final key = state.currentLog.dateKey;
+    final resolvedCurrent =
+        all[key] ?? state.currentLog.copyWith(isPendingSync: false);
     emit(
       state.copyWith(
         allLogs: all,
-        currentLog: all[key] ?? state.currentLog.copyWith(isPendingSync: false),
+        currentLog: resolvedCurrent,
         isSyncing: false,
       ),
     );
+    return !resolvedCurrent.isPendingSync;
   }
 
   Future<void> _persistUpdatedLog(DailyLogEntity updatedLog) async {
     final updatedAll = Map<String, DailyLogEntity>.from(state.allLogs)
       ..[updatedLog.dateKey] = updatedLog;
     emit(state.copyWith(currentLog: updatedLog, allLogs: updatedAll));
-    await _repository.saveLog(updatedLog);
+    final synced = await _repository.saveLog(updatedLog);
+    if (synced && !isClosed) {
+      final confirmed = updatedLog.copyWith(isPendingSync: false);
+      final latestAll = Map<String, DailyLogEntity>.from(state.allLogs)
+        ..[confirmed.dateKey] = confirmed;
+      emit(
+        state.copyWith(
+          currentLog: state.currentLog.dateKey == confirmed.dateKey
+              ? confirmed
+              : state.currentLog,
+          allLogs: latestAll,
+        ),
+      );
+    }
   }
 
   MealSlot _defaultSlotForNow() {

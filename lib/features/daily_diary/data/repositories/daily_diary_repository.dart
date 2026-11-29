@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show debugPrint;
+
 import '../../../../core/services/firestore_sync_service.dart';
 import '../../../../core/services/local_storage_service.dart';
 import '../../domain/entities/daily_log_entity.dart';
@@ -102,8 +104,8 @@ class DailyDiaryRepository {
       if (shouldSync) {
         final remoteLogs = await _cloudSync.fetchDailyLogs(uid);
         _lastSyncedUid = uid;
-        _lastRemoteSyncAt = now;
         if (remoteLogs.isNotEmpty) {
+          _lastRemoteSyncAt = now;
           localLogs = {
             ...localLogs,
             ...remoteLogs,
@@ -138,7 +140,7 @@ class DailyDiaryRepository {
     return all[key] ?? DailyLogEntity.empty(key);
   }
 
-  Future<void> saveLog(DailyLogEntity log) async {
+  Future<bool> saveLog(DailyLogEntity log) async {
     final all = _readLocalLogs();
     all[log.dateKey] = log;
     await _saveAll(all);
@@ -149,10 +151,13 @@ class DailyDiaryRepository {
         await _cloudSync.saveDailyLog(uid, log);
         all[log.dateKey] = log.copyWith(isPendingSync: false);
         await _saveAll(all);
-      } catch (_) {
-        // Keep isPendingSync = true locally until next sync.
+        return true;
+      } catch (e) {
+        debugPrint('[DailyDiaryRepo] saveLog($uid, ${log.dateKey}) error: $e');
+        return false;
       }
     }
+    return false;
   }
 
   Future<int> markAllSynced() async {

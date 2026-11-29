@@ -70,7 +70,8 @@ class AuthCubit extends Cubit<AuthState> {
   }
 
   Future<void> checkSession() async {
-    final firebaseUser = _authGateway.currentUser;
+    final firebaseUser =
+        await _authGateway.waitForCurrentUser() ?? _authGateway.currentUser;
     if (firebaseUser != null) {
       await _wipeCacheIfAccountChanged(firebaseUser.uid);
       await _repository.setSession(loggedIn: true, uid: firebaseUser.uid);
@@ -90,7 +91,9 @@ class AuthCubit extends Cubit<AuthState> {
             email: firebaseUser.email,
           );
       if (remote != null) {
-        await _repository.saveProfile(remote, uid: firebaseUser.uid);
+        await _repository.saveProfileLocally(remote);
+      } else if (cached == null) {
+        await _repository.saveProfile(resolved, uid: firebaseUser.uid);
       }
       if (!isClosed && (cached == null || resolved != cached)) {
         emit(AuthAuthenticated(resolved, uid: firebaseUser.uid));
@@ -189,22 +192,39 @@ class AuthCubit extends Cubit<AuthState> {
   Future<void> _completeSignIn(AuthSessionUser sessionUser) async {
     await _wipeCacheIfAccountChanged(sessionUser.uid);
     final remote = await _repository.fetchRemoteProfile(sessionUser.uid);
+    await _repository.setSession(loggedIn: true, uid: sessionUser.uid);
+
+    if (remote != null) {
+      await _repository.saveProfileLocally(remote);
+      if (!isClosed) emit(AuthAuthenticated(remote, uid: sessionUser.uid));
+      return;
+    }
+
     final local = _repository.getSavedProfile();
-    final profile = (remote ??
-            (local != null && local.email == sessionUser.email
-                ? local
-                : _repository.createDefaultProfile(
-                    name: sessionUser.displayName,
-                    email: sessionUser.email,
-                  )))
+    final profile = (local != null && local.email == sessionUser.email
+            ? local
+            : _repository.createDefaultProfile(
+                name: sessionUser.displayName,
+                email: sessionUser.email,
+              ))
         .copyWith(
       email: sessionUser.email,
       name: sessionUser.displayName.isNotEmpty ? sessionUser.displayName : null,
     );
 
-    await _repository.setSession(loggedIn: true, uid: sessionUser.uid);
     await _repository.saveProfile(profile, uid: sessionUser.uid);
     if (!isClosed) emit(AuthAuthenticated(profile, uid: sessionUser.uid));
+  }
+
+  /// Refreshes the authenticated user's profile directly from Cloud Firestore.
+  Future<void> refreshRemoteProfile() async {
+    final uid = _authGateway.currentUser?.uid ?? _repository.getSavedUid();
+    if (uid == null || uid.isEmpty) return;
+    final remote = await _repository.fetchRemoteProfile(uid);
+    if (remote != null) {
+      await _repository.saveProfileLocally(remote);
+      if (!isClosed) emit(AuthAuthenticated(remote, uid: uid));
+    }
   }
 
   Future<void> updateSessionProfile(UserProfileEntity profile) async {

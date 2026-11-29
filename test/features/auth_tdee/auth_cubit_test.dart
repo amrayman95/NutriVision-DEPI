@@ -44,13 +44,15 @@ void main() {
       storage: storage,
       cloudSync: mockCloudSync,
     );
+    when(() => mockGateway.waitForCurrentUser())
+        .thenAnswer((_) async => mockGateway.currentUser);
     when(() => mockCloudSync.saveUserProfile(any(), any()))
         .thenAnswer((_) async {});
   });
 
   group('AuthCubit with Firebase AuthGateway & CloudSync', () {
     blocTest<AuthCubit, AuthState>(
-      'signInWithGoogle fetches Firestore profile and emits AuthAuthenticated',
+      'signInWithGoogle fetches Firestore profile without overwriting remote profile',
       build: () {
         when(() => mockGateway.signInWithGoogle()).thenAnswer(
           (_) async => const AuthSessionUser(
@@ -70,8 +72,7 @@ void main() {
       ],
       verify: (_) {
         verify(() => mockCloudSync.fetchUserProfile('uid_gmail_1')).called(1);
-        verify(() => mockCloudSync.saveUserProfile('uid_gmail_1', sampleProfile))
-            .called(1);
+        verifyNever(() => mockCloudSync.saveUserProfile(any(), any()));
       },
     );
 

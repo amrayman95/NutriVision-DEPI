@@ -33,6 +33,9 @@ class AuthFailureException implements Exception {
 abstract interface class AuthGateway {
   AuthSessionUser? get currentUser;
 
+  /// Waits briefly for persisted auth state hydration on cold start.
+  Future<AuthSessionUser?> waitForCurrentUser();
+
   Future<AuthSessionUser> signInWithEmail(String email, String password);
 
   Future<AuthSessionUser> registerWithEmail(
@@ -69,6 +72,21 @@ class FirebaseAuthGateway implements AuthGateway {
 
   @override
   AuthSessionUser? get currentUser => _mapUser(_auth.currentUser);
+
+  @override
+  Future<AuthSessionUser?> waitForCurrentUser() async {
+    final existing = _auth.currentUser;
+    if (existing != null) return _mapUser(existing);
+    try {
+      final user = await _auth
+          .authStateChanges()
+          .first
+          .timeout(const Duration(seconds: 2), onTimeout: () => _auth.currentUser);
+      return _mapUser(user);
+    } catch (_) {
+      return _mapUser(_auth.currentUser);
+    }
+  }
 
   @override
   Future<AuthSessionUser> signInWithEmail(
@@ -229,6 +247,9 @@ class LocalFallbackAuthGateway implements AuthGateway {
 
   @override
   AuthSessionUser? get currentUser => _user;
+
+  @override
+  Future<AuthSessionUser?> waitForCurrentUser() async => _user;
 
   @override
   Future<AuthSessionUser> signInWithEmail(

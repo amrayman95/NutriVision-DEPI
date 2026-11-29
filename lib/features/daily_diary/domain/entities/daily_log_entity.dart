@@ -23,6 +23,21 @@ class LoggedMealItemEntity extends Equatable {
     required this.loggedAt,
   });
 
+  static DateTime _parseDateTime(Object? raw) {
+    if (raw is String) {
+      return DateTime.tryParse(raw) ?? DateTime.now();
+    }
+    if (raw is DateTime) return raw;
+    if (raw != null) {
+      try {
+        // Support Firestore Timestamp without importing cloud_firestore here.
+        final dynamic dt = (raw as dynamic).toDate();
+        if (dt is DateTime) return dt;
+      } catch (_) {}
+    }
+    return DateTime.now();
+  }
+
   factory LoggedMealItemEntity.fromJson(Map<String, dynamic> json) {
     return LoggedMealItemEntity(
       id: json['id'] as String,
@@ -33,8 +48,7 @@ class LoggedMealItemEntity extends Equatable {
       proteinPer100g: (json['proteinPer100g'] as num).toDouble(),
       carbsPer100g: (json['carbsPer100g'] as num).toDouble(),
       fatsPer100g: (json['fatsPer100g'] as num).toDouble(),
-      loggedAt: DateTime.tryParse(json['loggedAt'] as String? ?? '') ??
-          DateTime.now(),
+      loggedAt: _parseDateTime(json['loggedAt']),
     );
   }
 

@@ -31,7 +31,20 @@ class DailyDiaryScreen extends StatelessWidget {
                     : 'تمت المزامنة',
                 onPressed: state.isSyncing
                     ? null
-                    : () => context.read<DailyDiaryCubit>().syncNow(),
+                    : () async {
+                        final cubit = context.read<DailyDiaryCubit>();
+                        final messenger = ScaffoldMessenger.of(context);
+                        final synced = await cubit.syncNow();
+                        messenger.showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              synced
+                                  ? 'تمت مزامنة يومياتك مع السحابة بنجاح'
+                                  : 'تعذر الوصول للسحابة الآن — محفوظة محلياً لحين الاتصال',
+                            ),
+                          ),
+                        );
+                      },
                 icon: state.isSyncing
                     ? const SizedBox(
                         width: 18,
@@ -66,9 +79,13 @@ class DailyDiaryScreen extends StatelessWidget {
           final remainingCalories =
               (targetProfile.targetCalories - log.totalCalories).round();
 
-          return ListView(
-            padding: const EdgeInsets.all(AppDimensions.screenPadding),
-            children: [
+          return RefreshIndicator(
+            color: AppColors.primary,
+            onRefresh: () => context.read<DailyDiaryCubit>().syncNow(),
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.all(AppDimensions.screenPadding),
+              children: [
               _HorizontalCalendarStrip(
                 selectedDate: state.selectedDate,
                 onDateSelected: (d) =>
@@ -177,6 +194,7 @@ class DailyDiaryScreen extends StatelessWidget {
                     context.read<DailyDiaryCubit>().addWater(delta),
               ),
             ],
+            ),
           );
         },
       ),

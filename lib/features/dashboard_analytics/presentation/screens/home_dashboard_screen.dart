@@ -5,7 +5,12 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_dimensions.dart';
+import '../../../auth_tdee/presentation/cubit/auth_cubit.dart';
 import '../../../auth_tdee/presentation/screens/user_profile_screen.dart';
+import '../../../daily_diary/presentation/cubit/daily_diary_cubit.dart';
+import '../../../food_database/presentation/cubit/food_search_cubit.dart';
+import '../../../smart_alternatives/presentation/cubit/smart_alternative_cubit.dart';
+import '../cubit/analytics_cubit.dart';
 import '../cubit/dashboard_cubit.dart';
 import 'analytics_progress_screen.dart';
 
@@ -17,6 +22,30 @@ class HomeDashboardScreen extends StatelessWidget {
 
   /// 0: Home, 1: Diary, 2: AI Scanner, 3: Food Search, 4: Smart Alternatives
   final ValueChanged<int> onNavigateToTab;
+
+  T? _readOrNull<T>(BuildContext context) {
+    try {
+      return context.read<T>();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _refreshAll(BuildContext context) async {
+    final auth = _readOrNull<AuthCubit>(context);
+    final diary = _readOrNull<DailyDiaryCubit>(context);
+    final analytics = _readOrNull<AnalyticsCubit>(context);
+    final smartAlt = _readOrNull<SmartAlternativeCubit>(context);
+    final foodSearch = _readOrNull<FoodSearchCubit>(context);
+
+    await Future.wait([
+      if (auth != null) auth.refreshRemoteProfile(),
+      if (diary != null) diary.loadInitial(forceRemoteSync: true),
+      if (analytics != null) analytics.loadWeightHistory(),
+      if (smartAlt != null) smartAlt.loadFavorites(),
+      if (foodSearch != null) foodSearch.reloadForCurrentUser(),
+    ]);
+  }
 
   String _streakLabel(int days) {
     if (days <= 0) return 'ابدأ التزامك اليوم';
@@ -62,9 +91,13 @@ class HomeDashboardScreen extends StatelessWidget {
           final profile = state.profile;
           final log = state.todayLog;
 
-          return ListView(
-            padding: const EdgeInsets.all(AppDimensions.screenPadding),
-            children: [
+          return RefreshIndicator(
+            color: AppColors.primary,
+            onRefresh: () => _refreshAll(context),
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.all(AppDimensions.screenPadding),
+              children: [
               // Header with Name + Streak Badge
               Row(
                 children: [
@@ -269,6 +302,7 @@ class HomeDashboardScreen extends StatelessWidget {
                 ],
               ),
             ],
+            ),
           );
         },
       ),

@@ -94,6 +94,9 @@ class _SwitchableAuthGateway implements AuthGateway {
   AuthSessionUser? get currentUser => _user;
 
   @override
+  Future<AuthSessionUser?> waitForCurrentUser() async => _user;
+
+  @override
   Future<AuthSessionUser> signInWithEmail(String email, String password) async {
     final trimmed = email.trim();
     return _user = AuthSessionUser(
@@ -285,6 +288,115 @@ void main() {
           .state
           .results
           .any((f) => f.nameAr == 'وجبة المستخدم الأول الخاصة'),
+      isTrue,
+    );
+  });
+
+  testWidgets(
+      'Second device with completely empty Hive restores full user profile, diary meals, weights, favorites, and custom meals from Cloud Firestore',
+      (tester) async {
+    final phone1Storage = InMemoryLocalStorageService();
+    final phone2Storage = InMemoryLocalStorageService();
+    final sharedCloud = _InMemoryCloudStore();
+
+    // Phone 1 registers, completes onboarding, and logs data
+    final auth1 = _SwitchableAuthGateway();
+    late BuildContext phone1Ctx;
+    await tester.pumpWidget(
+      AppProviders(
+        storage: phone1Storage,
+        authGateway: auth1,
+        cloudSync: sharedCloud,
+        child: MaterialApp(
+          home: Builder(
+            builder: (ctx) {
+              phone1Ctx = ctx;
+              return const SizedBox.shrink();
+            },
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await phone1Ctx.read<AuthCubit>().register(
+          name: 'مستخدم هاتف 1',
+          email: 'sync@test.com',
+          password: 'password123',
+        );
+    await tester.pumpAndSettle();
+
+    const tdee = CalculateTdeeUseCase();
+    final completedProfile = tdee(
+      name: 'مستخدم هاتف 1',
+      email: 'sync@test.com',
+      gender: Gender.male,
+      age: 28,
+      heightCm: 180,
+      weightKg: 82,
+      targetWeightKg: 76,
+      activityLevel: ActivityLevel.active,
+      goal: FitnessGoal.cutting,
+      onboardingCompleted: true,
+    );
+    await phone1Ctx.read<AuthCubit>().updateSessionProfile(completedProfile);
+
+    final salmon = EgyptianFoodLocalDataSource.builtInFoods
+        .firstWhere((f) => f.id == 'prot_chicken_breast');
+    await phone1Ctx
+        .read<DailyDiaryCubit>()
+        .addFoodItem(food: salmon, grams: 250, slot: MealSlot.lunch);
+    await phone1Ctx.read<DailyDiaryCubit>().addWater(750);
+    await phone1Ctx.read<AnalyticsCubit>().logWeight(82.0);
+    await phone1Ctx.read<SmartAlternativeCubit>().toggleFavorite(salmon);
+    await phone1Ctx.read<FoodSearchCubit>().saveCustomMeal(
+          nameAr: 'وصفة هاتف 1',
+          components: [(food: salmon, grams: 200)],
+        );
+    await tester.pumpAndSettle();
+    expect(
+      phone1Ctx.read<DailyDiaryCubit>().state.currentLog.isPendingSync,
+      isFalse,
+    );
+
+    // Phone 2 starts fresh with an empty Hive and signs in to the same account
+    final auth2 = _SwitchableAuthGateway();
+    late BuildContext phone2Ctx;
+    await tester.pumpWidget(
+      AppProviders(
+        storage: phone2Storage,
+        authGateway: auth2,
+        cloudSync: sharedCloud,
+        child: MaterialApp(
+          home: Builder(
+            builder: (ctx) {
+              phone2Ctx = ctx;
+              return const SizedBox.shrink();
+            },
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await phone2Ctx
+        .read<AuthCubit>()
+        .loginWithEmail(email: 'sync@test.com', password: 'password123');
+    await tester.pumpAndSettle();
+
+    final phone2Profile = phone2Ctx.read<TdeeCalculatorCubit>().state.profile;
+    expect(phone2Profile.onboardingCompleted, isTrue);
+    expect(phone2Profile.targetCalories, completedProfile.targetCalories);
+    expect(phone2Ctx.read<DailyDiaryCubit>().state.currentLog.items, hasLength(1));
+    expect(phone2Ctx.read<DailyDiaryCubit>().state.currentLog.waterMl, 750);
+    expect(phone2Ctx.read<AnalyticsCubit>().state.weightHistory.single.weightKg, 82.0);
+    expect(phone2Ctx.read<SmartAlternativeCubit>().state.favorites, hasLength(1));
+    expect(
+      phone2Ctx
+          .read<FoodSearchCubit>()
+          .state
+          .results
+          .any((f) => f.nameAr == 'وصفة هاتف 1'),
       isTrue,
     );
   });

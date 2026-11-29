@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart' show debugPrint;
 
 import '../../features/auth_tdee/domain/entities/user_profile_entity.dart';
 import '../../features/daily_diary/domain/entities/daily_log_entity.dart';
@@ -40,14 +41,41 @@ class FirestoreCloudSyncService implements CloudSyncService {
   DocumentReference<Map<String, dynamic>> _userDoc(String uid) =>
       _firestore.collection('users').doc(uid);
 
+  Future<DocumentSnapshot<Map<String, dynamic>>> _getDocServerFirst(
+    DocumentReference<Map<String, dynamic>> ref,
+  ) async {
+    try {
+      return await ref
+          .get(const GetOptions(source: Source.server))
+          .timeout(const Duration(seconds: 10));
+    } catch (e) {
+      debugPrint('[FirestoreSync] server doc read fallback to cache: $e');
+      return ref.get();
+    }
+  }
+
+  Future<QuerySnapshot<Map<String, dynamic>>> _getQueryServerFirst(
+    Query<Map<String, dynamic>> query,
+  ) async {
+    try {
+      return await query
+          .get(const GetOptions(source: Source.server))
+          .timeout(const Duration(seconds: 10));
+    } catch (e) {
+      debugPrint('[FirestoreSync] server query read fallback to cache: $e');
+      return query.get();
+    }
+  }
+
   @override
   Future<UserProfileEntity?> fetchUserProfile(String uid) async {
     try {
-      final snap = await _userDoc(uid).get();
+      final snap = await _getDocServerFirst(_userDoc(uid));
       final data = snap.data();
       if (!snap.exists || data == null) return null;
       return UserProfileEntity.fromJson(data);
-    } catch (_) {
+    } catch (e) {
+      debugPrint('[FirestoreSync] fetchUserProfile($uid) error: $e');
       return null;
     }
   }
@@ -70,11 +98,11 @@ class FirestoreCloudSyncService implements CloudSyncService {
   }) async {
     try {
       final safeLimit = recentDaysLimit.clamp(1, 365);
-      final snapshot = await _userDoc(uid)
+      final query = _userDoc(uid)
           .collection('daily_logs')
           .orderBy(FieldPath.documentId, descending: true)
-          .limit(safeLimit)
-          .get();
+          .limit(safeLimit);
+      final snapshot = await _getQueryServerFirst(query);
       final logs = <String, DailyLogEntity>{};
       for (final doc in snapshot.docs) {
         final data = doc.data();
@@ -85,7 +113,8 @@ class FirestoreCloudSyncService implements CloudSyncService {
         logs[parsed.dateKey] = parsed.copyWith(isPendingSync: false);
       }
       return logs;
-    } catch (_) {
+    } catch (e) {
+      debugPrint('[FirestoreSync] fetchDailyLogs($uid) error: $e');
       return const {};
     }
   }
@@ -104,11 +133,13 @@ class FirestoreCloudSyncService implements CloudSyncService {
   @override
   Future<List<FoodItemEntity>> fetchCustomMeals(String uid) async {
     try {
-      final snapshot = await _userDoc(uid).collection('custom_meals').get();
+      final snapshot =
+          await _getQueryServerFirst(_userDoc(uid).collection('custom_meals'));
       return snapshot.docs
           .map((doc) => FoodItemEntity.fromJson(doc.data()))
           .toList(growable: false);
-    } catch (_) {
+    } catch (e) {
+      debugPrint('[FirestoreSync] fetchCustomMeals($uid) error: $e');
       return const [];
     }
   }
@@ -127,11 +158,13 @@ class FirestoreCloudSyncService implements CloudSyncService {
   @override
   Future<List<FoodItemEntity>> fetchFavorites(String uid) async {
     try {
-      final snapshot = await _userDoc(uid).collection('favorites').get();
+      final snapshot =
+          await _getQueryServerFirst(_userDoc(uid).collection('favorites'));
       return snapshot.docs
           .map((doc) => FoodItemEntity.fromJson(doc.data()))
           .toList(growable: false);
-    } catch (_) {
+    } catch (e) {
+      debugPrint('[FirestoreSync] fetchFavorites($uid) error: $e');
       return const [];
     }
   }
@@ -155,13 +188,16 @@ class FirestoreCloudSyncService implements CloudSyncService {
   @override
   Future<List<WeightEntryEntity>> fetchWeightEntries(String uid) async {
     try {
-      final snapshot = await _userDoc(uid).collection('weight_entries').get();
+      final snapshot = await _getQueryServerFirst(
+        _userDoc(uid).collection('weight_entries'),
+      );
       final entries = snapshot.docs
           .map((doc) => WeightEntryEntity.fromJson(doc.data()))
           .toList();
       entries.sort((a, b) => a.date.compareTo(b.date));
       return entries;
-    } catch (_) {
+    } catch (e) {
+      debugPrint('[FirestoreSync] fetchWeightEntries($uid) error: $e');
       return const [];
     }
   }

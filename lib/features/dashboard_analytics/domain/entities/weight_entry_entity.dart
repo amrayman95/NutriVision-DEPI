@@ -7,10 +7,24 @@ class WeightEntryEntity extends Equatable {
     required this.weightKg,
   });
 
+  static DateTime _parseDate(Object? raw) {
+    if (raw is String) {
+      return DateTime.tryParse(raw) ?? DateTime.now();
+    }
+    if (raw is DateTime) return raw;
+    if (raw != null) {
+      try {
+        final dynamic dt = (raw as dynamic).toDate();
+        if (dt is DateTime) return dt;
+      } catch (_) {}
+    }
+    return DateTime.now();
+  }
+
   factory WeightEntryEntity.fromJson(Map<String, dynamic> json) {
     return WeightEntryEntity(
       id: json['id'] as String,
-      date: DateTime.parse(json['date'] as String),
+      date: _parseDate(json['date']),
       weightKg: (json['weightKg'] as num).toDouble(),
     );
   }

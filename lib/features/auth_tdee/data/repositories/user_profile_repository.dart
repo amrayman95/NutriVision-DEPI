@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show debugPrint;
+
 import '../../../../core/services/firestore_sync_service.dart';
 import '../../../../core/services/local_storage_service.dart';
 import '../../domain/entities/user_profile_entity.dart';
@@ -80,14 +82,19 @@ class UserProfileRepository {
     );
   }
 
-  Future<void> saveProfile(UserProfileEntity profile, {String? uid}) async {
+  /// Saves [profile] strictly to local Hive storage without overwriting cloud.
+  Future<void> saveProfileLocally(UserProfileEntity profile) async {
     await _storage.setString(_profileKey, jsonEncode(profile.toJson()));
+  }
+
+  Future<void> saveProfile(UserProfileEntity profile, {String? uid}) async {
+    await saveProfileLocally(profile);
     final targetUid = uid ?? getSavedUid();
     if (targetUid != null && targetUid.isNotEmpty) {
       try {
         await _cloudSync.saveUserProfile(targetUid, profile);
-      } catch (_) {
-        // Offline-first: keep local Hive copy even if cloud write fails.
+      } catch (e) {
+        debugPrint('[UserProfileRepo] saveProfile($targetUid) cloud error: $e');
       }
     }
   }
