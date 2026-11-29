@@ -39,24 +39,12 @@ class _CustomMealBuilderScreenState extends State<CustomMealBuilderScreen> {
   Future<void> _pickAndAddComponent() async {
     final selected = await showModalBottomSheet<FoodItemEntity>(
       context: context,
+      isScrollControlled: true,
       backgroundColor: context.surfaceColor,
-      builder: (sheetCtx) {
-        final foods = EgyptianFoodLocalDataSource.builtInFoods;
-        return ListView.separated(
-          padding: const EdgeInsets.all(AppDimensions.screenPadding),
-          itemCount: foods.length,
-          separatorBuilder: (_, _) => Divider(color: sheetCtx.borderColor),
-          itemBuilder: (_, idx) {
-            final food = foods[idx];
-            return ListTile(
-              title: Text(food.nameAr),
-              subtitle: Text('${food.caloriesPer100g.round()} سعرة / 100 جم'),
-              trailing: const Icon(Icons.add_rounded, color: AppColors.primary),
-              onTap: () => Navigator.of(sheetCtx).pop(food),
-            );
-          },
-        );
-      },
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (_) => const _IngredientPickerSheet(),
     );
     if (selected != null && mounted) {
       setState(() {
@@ -210,6 +198,103 @@ class _CustomMealBuilderScreenState extends State<CustomMealBuilderScreen> {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _IngredientPickerSheet extends StatefulWidget {
+  const _IngredientPickerSheet();
+
+  @override
+  State<_IngredientPickerSheet> createState() => _IngredientPickerSheetState();
+}
+
+class _IngredientPickerSheetState extends State<_IngredientPickerSheet> {
+  final _filterController = TextEditingController();
+  late List<FoodItemEntity> _filteredFoods;
+
+  @override
+  void initState() {
+    super.initState();
+    _filteredFoods = EgyptianFoodLocalDataSource.builtInFoods;
+  }
+
+  @override
+  void dispose() {
+    _filterController.dispose();
+    super.dispose();
+  }
+
+  void _onSearchChanged(String raw) {
+    final normalized = FoodSearchCubit.normalizeArabic(raw);
+    final all = EgyptianFoodLocalDataSource.builtInFoods;
+    setState(() {
+      if (normalized.isEmpty) {
+        _filteredFoods = all;
+      } else {
+        _filteredFoods = all.where((f) {
+          return FoodSearchCubit.normalizeArabic(f.nameAr)
+                  .contains(normalized) ||
+              (f.nameEn != null &&
+                  f.nameEn!.toLowerCase().contains(normalized));
+        }).toList(growable: false);
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      child: SizedBox(
+        height: MediaQuery.sizeOf(context).height * 0.78,
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppDimensions.screenPadding,
+                14,
+                AppDimensions.screenPadding,
+                8,
+              ),
+              child: CustomTextField(
+                controller: _filterController,
+                hintText: 'ابحث عن مكون (دجاج، أرز، سلمون، تفاح...)',
+                prefixIcon: Icons.search_rounded,
+                onChanged: _onSearchChanged,
+              ),
+            ),
+            Expanded(
+              child: ListView.separated(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppDimensions.screenPadding,
+                  vertical: 6,
+                ),
+                itemCount: _filteredFoods.length,
+                separatorBuilder: (_, _) =>
+                    Divider(color: context.borderColor),
+                itemBuilder: (_, idx) {
+                  final food = _filteredFoods[idx];
+                  return ListTile(
+                    title: Text(
+                      food.nameAr,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    subtitle: Text(
+                      '${food.caloriesPer100g.round()} سعرة / 100 جم',
+                    ),
+                    trailing: const Icon(
+                      Icons.add_rounded,
+                      color: AppColors.primary,
+                    ),
+                    onTap: () => Navigator.of(context).pop(food),
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

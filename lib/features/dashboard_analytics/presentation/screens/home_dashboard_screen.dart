@@ -5,8 +5,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_dimensions.dart';
-import '../../../../core/theme/theme_cubit.dart';
-import '../../../../core/widgets/theme_mode_selector.dart';
 import '../../../auth_tdee/presentation/screens/user_profile_screen.dart';
 import '../cubit/dashboard_cubit.dart';
 import 'analytics_progress_screen.dart';
@@ -20,14 +18,6 @@ class HomeDashboardScreen extends StatelessWidget {
   /// 0: Home, 1: Diary, 2: AI Scanner, 3: Food Search, 4: Smart Alternatives
   final ValueChanged<int> onNavigateToTab;
 
-  ThemeCubit? _readThemeCubitOrNull(BuildContext context) {
-    try {
-      return context.read<ThemeCubit>();
-    } catch (_) {
-      return null;
-    }
-  }
-
   String _streakLabel(int days) {
     if (days <= 0) return 'ابدأ التزامك اليوم';
     if (days == 1) return 'يوم واحد التزام';
@@ -38,24 +28,11 @@ class HomeDashboardScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final themeCubit = _readThemeCubitOrNull(context);
     return Scaffold(
       backgroundColor: context.bgColor,
       appBar: AppBar(
         title: const Text('NutriVision'),
         actions: [
-          if (themeCubit != null)
-            BlocBuilder<ThemeCubit, ThemeMode>(
-              bloc: themeCubit,
-              builder: (ctx, mode) {
-                return IconButton(
-                  key: const Key('dashboard_theme_button'),
-                  tooltip: 'مظهر التطبيق (${ThemeModeSelector.labelFor(mode)})',
-                  onPressed: () => ThemeModeSelector.showBottomSheet(ctx),
-                  icon: Icon(ThemeModeSelector.iconFor(mode)),
-                );
-              },
-            ),
           IconButton(
             tooltip: 'الإحصائيات والتقارير',
             onPressed: () {
@@ -264,8 +241,8 @@ class HomeDashboardScreen extends StatelessWidget {
                   ),
                   _QuickActionCard(
                     icon: Icons.search_rounded,
-                    title: 'بحث الأكل المصري',
-                    subtitle: 'فول، عيش طابونة، شوفان',
+                    title: 'بحث الأطعمة العالمية',
+                    subtitle: 'أكثر من 3000 وجبة وفواكه وخضراوات',
                     color: AppColors.carbs,
                     onTap: () => onNavigateToTab(3),
                   ),

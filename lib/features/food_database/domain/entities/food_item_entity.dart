@@ -2,7 +2,7 @@ import 'package:equatable/equatable.dart';
 
 enum FoodCategory {
   all('الكل'),
-  egyptian('أكلات مصرية وعربية'),
+  egyptian('أطباق شرقية وعربية'),
   bakery('مخبوزات وحبوب'),
   protein('بروتينات ولحوم'),
   dairy('ألبان وأجبان'),

@@ -50,28 +50,103 @@ class _StubGlobalFoodRemoteDataSource implements GlobalFoodRemoteDataSource {
 
 void main() {
   group('Expanded Global Food Database & Search', () {
-    test('builtInFoods contains 120+ unique foods and preserves legacy IDs', () {
+    test(
+        'builtInFoods contains 3000+ unique valid foods and preserves legacy IDs',
+        () {
       final foods = EgyptianFoodLocalDataSource.builtInFoods;
-      expect(foods.length, greaterThanOrEqualTo(120));
+      expect(foods.length, greaterThanOrEqualTo(3000));
 
       final ids = foods.map((f) => f.id).toSet();
       expect(ids.length, foods.length);
 
+      // Indices used directly by CustomMealBuilderScreen default template
+      expect(foods[14].id, 'carb_oats');
+      expect(foods[15].id, 'dairy_milk');
+      expect(foods[20].id, 'fruit_banana');
+
       for (final legacyId in const [
         'eg_taboon_bread',
         'eg_baladi_bread',
+        'eg_fino_bread',
         'eg_foul_medames',
         'eg_taameya',
         'eg_koshary',
+        'eg_molokhia',
         'eg_qareesh_cheese',
         'prot_chicken_breast',
         'prot_boiled_eggs',
+        'prot_tuna',
+        'prot_grilled_beef',
+        'prot_tilapia',
+        'prot_greek_yogurt',
         'carb_oats',
+        'dairy_milk',
+        'carb_white_rice',
+        'carb_basmati_rice',
+        'eg_sweet_potato',
+        'fat_peanut_butter',
         'fruit_banana',
         'fruit_dates',
       ]) {
         expect(ids, contains(legacyId));
       }
+
+      // Every entry must have valid Arabic/English names, units, and nutrition
+      for (final f in foods) {
+        expect(f.nameAr.trim(), isNotEmpty, reason: 'Empty nameAr for ${f.id}');
+        expect((f.nameEn ?? '').trim(), isNotEmpty,
+            reason: 'Empty nameEn for ${f.id}');
+        expect(f.availableUnits, isNotEmpty, reason: 'No units for ${f.id}');
+        expect(f.caloriesPer100g, inInclusiveRange(0, 950),
+            reason: 'Invalid kcal for ${f.id}');
+        expect(f.proteinPer100g, inInclusiveRange(0, 100),
+            reason: 'Invalid protein for ${f.id}');
+        expect(f.carbsPer100g, inInclusiveRange(0, 100),
+            reason: 'Invalid carbs for ${f.id}');
+        expect(f.fatsPer100g, inInclusiveRange(0, 100),
+            reason: 'Invalid fats for ${f.id}');
+      }
+
+      // Major categories should all be richly populated
+      for (final cat in const [
+        FoodCategory.egyptian,
+        FoodCategory.bakery,
+        FoodCategory.protein,
+        FoodCategory.dairy,
+        FoodCategory.fruitsVeg,
+        FoodCategory.fatsNuts,
+        FoodCategory.fastFood,
+        FoodCategory.drinksSnacks,
+      ]) {
+        expect(
+          foods.where((f) => f.category == cat).length,
+          greaterThanOrEqualTo(50),
+          reason: 'Expected >=50 items in ${cat.name}',
+        );
+      }
+    });
+
+    test('Arabic and English search finds global dishes rapidly', () {
+      final storage = InMemoryLocalStorageService();
+      final cubit = FoodSearchCubit(
+        dataSource: EgyptianFoodLocalDataSource(storage),
+        debounceDuration: Duration.zero,
+      );
+
+      for (final query in const [
+        'سلمون',
+        'quinoa',
+        'أفوكادو',
+        'بروكلي',
+        'تيرياكي',
+        'ريزوتو',
+        'بيبيمباب',
+      ]) {
+        cubit.onQueryChanged(query);
+        expect(cubit.state.results, isNotEmpty,
+            reason: 'Expected results for $query');
+      }
+      cubit.close();
     });
 
     test('Arabic normalization matches without hamza or taa marbuta', () {

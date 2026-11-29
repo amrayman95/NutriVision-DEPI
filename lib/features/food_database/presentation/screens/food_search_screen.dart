@@ -78,7 +78,8 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
                 child: CustomTextField(
                   key: const Key('food_search_input'),
                   controller: _searchController,
-                  hintText: 'ابحث عن أكلة (فول، عيش طابونة، دجاج، شوفان...)',
+                  hintText:
+                      'ابحث في أكثر من 3000 صنف (دجاج، سلمون، تفاح، أرز، بيتزا...)',
                   prefixIcon: Icons.search_rounded,
                   suffixIcon: state.query.isNotEmpty
                       ? IconButton(
@@ -160,83 +161,125 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
     final hasQuery = trimmedQuery.length >= 2;
     final hasLocal = state.results.isNotEmpty;
     final hasRemote = state.remoteResults.isNotEmpty;
+    const hPad = AppDimensions.screenPadding;
 
-    return ListView(
-      padding: const EdgeInsets.all(AppDimensions.screenPadding),
-      children: [
-        if (hasQuery) ...[
-          _AiLookupBanner(
-            query: trimmedQuery,
-            isLoading: state.isSearchingAi,
-            errorText: state.aiError,
-            onTap: cubit.searchGlobalWithAi,
-          ),
-          const SizedBox(height: 12),
-        ],
-        if (hasLocal)
-          for (var i = 0; i < state.results.length; i++) ...[
-            _FoodItemCard(
-              food: state.results[i],
-              onTap: () => _openFoodDetails(context, state.results[i]),
+    return CustomScrollView(
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+      slivers: [
+        if (hasQuery)
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(hPad, 8, hPad, 8),
+            sliver: SliverToBoxAdapter(
+              child: _AiLookupBanner(
+                query: trimmedQuery,
+                isLoading: state.isSearchingAi,
+                errorText: state.aiError,
+                onTap: cubit.searchGlobalWithAi,
+              ),
             ),
-            if (i < state.results.length - 1) const SizedBox(height: 10),
-          ]
+          ),
+        SliverPadding(
+          padding: EdgeInsets.fromLTRB(hPad, hasQuery ? 4 : 8, hPad, 8),
+          sliver: SliverToBoxAdapter(
+            child: Row(
+              children: [
+                Text(
+                  trimmedQuery.isEmpty
+                      ? '${state.results.length} صنف متاح'
+                      : '${state.results.length} نتيجة محلية',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: context.textSecondaryColor,
+                        fontWeight: FontWeight.w700,
+                      ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        if (hasLocal)
+          SliverPadding(
+            padding: const EdgeInsets.symmetric(horizontal: hPad),
+            sliver: SliverList.separated(
+              itemCount: state.results.length,
+              separatorBuilder: (_, _) => const SizedBox(height: 10),
+              itemBuilder: (context, index) {
+                final food = state.results[index];
+                return _FoodItemCard(
+                  food: food,
+                  onTap: () => _openFoodDetails(context, food),
+                );
+              },
+            ),
+          )
         else if (!hasRemote && !state.isSearchingRemote && !state.isSearchingAi)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 28),
-            child: Center(
-              child: Text(
-                hasQuery
-                    ? 'لم نجد نتائج محلية — اضغط «بحث ذكي بالـ AI» بالأعلى لحساب أي أكلة في العالم فوراً!'
-                    : 'لا توجد نتائج مطابقة لبحثك.',
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: context.textSecondaryColor,
-                    ),
+          SliverPadding(
+            padding: const EdgeInsets.symmetric(horizontal: hPad, vertical: 28),
+            sliver: SliverToBoxAdapter(
+              child: Center(
+                child: Text(
+                  hasQuery
+                      ? 'لم نجد نتائج محلية — اضغط «بحث AI» بالأعلى لحساب أي أكلة في العالم فوراً!'
+                      : 'لا توجد نتائج مطابقة لبحثك.',
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: context.textSecondaryColor,
+                      ),
+                ),
               ),
             ),
           ),
         if (hasQuery && (state.isSearchingRemote || hasRemote)) ...[
-          const SizedBox(height: 18),
-          Row(
-            children: [
-              const Icon(
-                Icons.public_rounded,
-                size: 16,
-                color: AppColors.primary,
-              ),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Text(
-                  'نتائج عالمية عبر الإنترنت',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
-                        color: context.textPrimaryColor,
-                      ),
-                ),
-              ),
-              if (state.isSearchingRemote)
-                const SizedBox(
-                  width: 16,
-                  height: 16,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(hPad, 18, hPad, 10),
+            sliver: SliverToBoxAdapter(
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.public_rounded,
+                    size: 16,
                     color: AppColors.primary,
                   ),
-                ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          for (var i = 0; i < state.remoteResults.length; i++) ...[
-            _FoodItemCard(
-              food: state.remoteResults[i],
-              onTap: () => _openFoodDetails(context, state.remoteResults[i]),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      'نتائج عالمية عبر الإنترنت',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w700,
+                            color: context.textPrimaryColor,
+                          ),
+                    ),
+                  ),
+                  if (state.isSearchingRemote)
+                    const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: AppColors.primary,
+                      ),
+                    ),
+                ],
+              ),
             ),
-            if (i < state.remoteResults.length - 1) const SizedBox(height: 10),
-          ],
+          ),
+          SliverPadding(
+            padding: const EdgeInsets.symmetric(horizontal: hPad),
+            sliver: SliverList.separated(
+              itemCount: state.remoteResults.length,
+              separatorBuilder: (_, _) => const SizedBox(height: 10),
+              itemBuilder: (context, index) {
+                final food = state.remoteResults[index];
+                return _FoodItemCard(
+                  food: food,
+                  onTap: () => _openFoodDetails(context, food),
+                );
+              },
+            ),
+          ),
         ],
+        const SliverToBoxAdapter(child: SizedBox(height: 20)),
       ],
     );
   }

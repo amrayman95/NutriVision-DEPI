@@ -66,7 +66,7 @@ class SmartAlternativesLocalDataSource {
         originalFats: 16.0,
         alternativeFood: byId('eg_foul_medames'),
         alternativeGrams: 150,
-        reasonAr: 'بديل مصري مشبع غني بالألياف ويقلل دهون القلي الضارة.',
+        reasonAr: 'بديل صحي مشبع غني بالألياف ويقلل دهون القلي الضارة.',
       ),
       SmartSwapEntity(
         id: 'swap_snack_yogurt',

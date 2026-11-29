@@ -1,8 +1,31 @@
 import '../../domain/entities/food_item_entity.dart';
+import 'world_food_expansion_catalog.dart';
 
-/// Comprehensive offline food catalog covering 140+ Egyptian, Arab, fitness,
-/// dairy, produce, fast food, global dishes, drinks, and sweets.
+/// Comprehensive offline food catalog covering 3,500+ global, regional,
+/// fitness, dairy, produce, fast food, drinks, and sweets items.
 abstract final class GlobalFoodCatalog {
+  static List<FoodItemEntity>? _cachedItems;
+
+  /// Returns all built-in offline foods (3,500+), lazily materialized once
+  /// and preserving the core 22 baseline items at indices 0..21.
+  static List<FoodItemEntity> get items => _cachedItems ??= _buildAllItems();
+
+  static List<FoodItemEntity> _buildAllItems() {
+    final seenIds = <String>{};
+    final result = <FoodItemEntity>[];
+
+    void addAllUnique(Iterable<FoodItemEntity> source) {
+      for (final item in source) {
+        if (seenIds.add(item.id)) {
+          result.add(item);
+        }
+      }
+    }
+
+    addAllUnique(_baselineItems);
+    addAllUnique(WorldFoodExpansionCatalog.buildExpandedItems());
+    return List<FoodItemEntity>.unmodifiable(result);
+  }
   static const PortionUnit _gram =
       PortionUnit(labelAr: 'بالجرام', gramsPerUnit: 1);
   static const PortionUnit _spoon =
@@ -36,7 +59,7 @@ abstract final class GlobalFoodCatalog {
     );
   }
 
-  static final List<FoodItemEntity> items = [
+  static final List<FoodItemEntity> _baselineItems = [
     // =========================================================================
     // Core 22 baseline items (IDs preserved for Favorites & existing modules)
     // =========================================================================

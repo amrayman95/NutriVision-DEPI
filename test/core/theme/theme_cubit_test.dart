@@ -109,7 +109,7 @@ void main() {
     );
 
     testWidgets(
-      'NutriVisionApp switches themes in bottom sheet and UserProfileScreen and logs out cleanly without _dependents assertion',
+      'NutriVisionApp omits dashboard theme button, switches themes in UserProfileScreen, and logs out cleanly',
       (tester) async {
         tester.view.physicalSize = const Size(1080, 2340);
         tester.view.devicePixelRatio = 2.5;
@@ -136,27 +136,12 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 500));
 
-        // Open dashboard theme bottom sheet and cycle all 3 modes
-        await tester.tap(find.byKey(const Key('dashboard_theme_button')));
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 400));
+        // Theme button should NOT exist on HomeDashboardScreen anymore
+        expect(find.byKey(const Key('dashboard_theme_button')), findsNothing);
+        expect(find.text('بحث الأكل المصري'), findsNothing);
+        expect(find.text('بحث الأطعمة العالمية'), findsOneWidget);
 
-        await tester.tap(find.byKey(const Key('theme_option_light')));
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 300));
-        await tester.tap(find.byKey(const Key('theme_option_dark')));
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 300));
-        await tester.tap(find.byKey(const Key('theme_option_system')));
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 300));
-
-        // Dismiss bottom sheet cleanly
-        await tester.tapAt(const Offset(20, 40));
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 400));
-
-        // Navigate to UserProfileScreen, toggle theme, and log out cleanly
+        // Navigate to UserProfileScreen, cycle all 3 themes, and log out cleanly
         await tester.tap(find.byTooltip('الملف الشخصي'));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 400));
@@ -167,6 +152,12 @@ void main() {
           scrollable: find.byType(Scrollable).last,
         );
         await tester.tap(find.byKey(const Key('theme_option_light')));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        await tester.tap(find.byKey(const Key('theme_option_dark')));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        await tester.tap(find.byKey(const Key('theme_option_system')));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 300));
 

@@ -91,8 +91,19 @@ class FoodSearchCubit extends Cubit<FoodSearchState> {
   final EgyptianFoodLocalDataSource _dataSource;
   final GlobalFoodRemoteDataSource? _remoteDataSource;
   final Duration _debounceDuration;
+  final Map<String, ({String ar, String en})> _normalizedIndex = {};
   Timer? _debounceTimer;
   int _searchSeq = 0;
+
+  ({String ar, String en}) _indexedTerms(FoodItemEntity food) {
+    return _normalizedIndex.putIfAbsent(
+      food.id,
+      () => (
+        ar: normalizeArabic(food.nameAr),
+        en: (food.nameEn ?? '').toLowerCase(),
+      ),
+    );
+  }
 
   static String normalizeArabic(String input) {
     return input
@@ -242,18 +253,39 @@ class FoodSearchCubit extends Cubit<FoodSearchState> {
     final normalized = normalizeArabic(query);
     final all = _dataSource.getAllFoods();
 
-    final filtered = all.where((food) {
-      final matchesCategory = switch (category) {
-        FoodCategory.all => true,
-        FoodCategory.customMeals => food.isCustomMeal,
-        _ => food.category == category,
-      };
-      if (!matchesCategory) return false;
-      if (normalized.isEmpty) return true;
-      return normalizeArabic(food.nameAr).contains(normalized) ||
-          (food.nameEn != null &&
-              food.nameEn!.toLowerCase().contains(normalized));
-    }).toList(growable: false);
+    final List<FoodItemEntity> filtered;
+    if (normalized.isEmpty) {
+      filtered = all.where((food) {
+        return switch (category) {
+          FoodCategory.all => true,
+          FoodCategory.customMeals => food.isCustomMeal,
+          _ => food.category == category,
+        };
+      }).toList(growable: false);
+    } else {
+      final prefixMatches = <FoodItemEntity>[];
+      final substringMatches = <FoodItemEntity>[];
+      for (final food in all) {
+        final matchesCategory = switch (category) {
+          FoodCategory.all => true,
+          FoodCategory.customMeals => food.isCustomMeal,
+          _ => food.category == category,
+        };
+        if (!matchesCategory) continue;
+
+        final terms = _indexedTerms(food);
+        if (terms.ar.startsWith(normalized) || terms.en.startsWith(normalized)) {
+          prefixMatches.add(food);
+        } else if (terms.ar.contains(normalized) ||
+            terms.en.contains(normalized)) {
+          substringMatches.add(food);
+        }
+      }
+      filtered = List<FoodItemEntity>.unmodifiable([
+        ...prefixMatches,
+        ...substringMatches,
+      ]);
+    }
 
     emit(
       state.copyWith(
