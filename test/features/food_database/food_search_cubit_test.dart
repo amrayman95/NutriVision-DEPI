@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nutrivision/core/services/local_storage_service.dart';
@@ -5,6 +7,7 @@ import 'package:nutrivision/features/food_database/data/datasources/egyptian_foo
 import 'package:nutrivision/features/food_database/data/datasources/global_food_remote_datasource.dart';
 import 'package:nutrivision/features/food_database/domain/entities/food_item_entity.dart';
 import 'package:nutrivision/features/food_database/presentation/cubit/food_search_cubit.dart';
+import 'package:nutrivision/features/food_database/presentation/widgets/food_image_widget.dart';
 
 class _StubGlobalFoodRemoteDataSource implements GlobalFoodRemoteDataSource {
   @override
@@ -220,6 +223,55 @@ void main() {
       expect(items.first.nameAr, 'سوشي سلمون ماكي');
       expect(items.first.caloriesPer100g, 145);
       expect(items.first.availableUnits.first.gramsPerUnit, 30);
+    });
+
+    test('Every built-in food resolves to an existing bundled photo asset', () {
+      for (final asset in FoodImageResolver.allAssets) {
+        expect(
+          File(asset).existsSync(),
+          isTrue,
+          reason: 'Missing bundled food asset on disk: $asset',
+        );
+      }
+
+      final validSet = FoodImageResolver.allAssets.toSet();
+      final foods = EgyptianFoodLocalDataSource.builtInFoods;
+      for (final food in foods) {
+        final resolved = FoodImageResolver.assetPathFor(food);
+        expect(validSet, contains(resolved));
+      }
+
+      FoodItemEntity byId(String id) =>
+          foods.firstWhere((f) => f.id == id);
+
+      expect(
+        FoodImageResolver.assetPathFor(byId('prot_chicken_breast')),
+        'assets/foods/chicken.jpg',
+      );
+      expect(
+        FoodImageResolver.assetPathFor(byId('ff_pizza_margherita')),
+        'assets/foods/pizza.jpg',
+      );
+      expect(
+        FoodImageResolver.assetPathFor(byId('ff_sushi_salmon')),
+        'assets/foods/sushi_asian.jpg',
+      );
+      expect(
+        FoodImageResolver.assetPathFor(byId('eg_foul_medames')),
+        'assets/foods/legumes_foul.jpg',
+      );
+      expect(
+        FoodImageResolver.assetPathFor(byId('fruit_banana')),
+        'assets/foods/fruits_fresh.jpg',
+      );
+      expect(
+        FoodImageResolver.assetPathFor(byId('carb_oats')),
+        'assets/foods/oats_breakfast.jpg',
+      );
+      expect(
+        FoodImageResolver.assetPathFor(byId('ds_espresso')),
+        'assets/foods/coffee_tea.jpg',
+      );
     });
   });
 }

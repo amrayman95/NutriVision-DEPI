@@ -8,6 +8,7 @@ import '../../../../core/widgets/macro_badge.dart';
 import '../../../daily_diary/domain/entities/daily_log_entity.dart';
 import '../../../daily_diary/presentation/cubit/daily_diary_cubit.dart';
 import '../../../food_database/presentation/screens/food_details_calculator_screen.dart';
+import '../../../food_database/presentation/widgets/food_image_widget.dart';
 import '../../domain/entities/smart_swap_entity.dart';
 import '../cubit/meal_recommendation_cubit.dart';
 import '../cubit/smart_alternative_cubit.dart';
@@ -135,6 +136,8 @@ class _MacroFitTab extends StatelessWidget {
                       Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
+                          FoodImageWidget(food: rec.baseFood, size: 52),
+                          const SizedBox(width: 10),
                           Expanded(
                             child: Text(
                               rec.titleAr,
@@ -368,19 +371,33 @@ class _SmartSwapsTab extends StatelessWidget {
                       ],
                     ),
                     const SizedBox(height: 6),
-                    Text(
-                      'البديل الذكي: ${swap.alternativeFood.nameAr} (${swap.alternativeGrams.round()} جم)',
-                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                            fontWeight: FontWeight.w700,
+                    Row(
+                      children: [
+                        FoodImageWidget(food: swap.alternativeFood, size: 48),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'البديل الذكي: ${swap.alternativeFood.nameAr} (${swap.alternativeGrams.round()} جم)',
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .titleSmall
+                                    ?.copyWith(fontWeight: FontWeight.w700),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                swap.reasonAr,
+                                style: TextStyle(
+                                  color: context.textSecondaryColor,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ],
                           ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      swap.reasonAr,
-                      style: TextStyle(
-                        color: context.textSecondaryColor,
-                        fontSize: 12,
-                      ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
@@ -616,6 +633,8 @@ class _FavoritesTab extends StatelessWidget {
                 ),
                 child: Row(
                   children: [
+                    FoodImageWidget(food: food, size: 48),
+                    const SizedBox(width: 10),
                     IconButton(
                       key: Key('remove_fav_${food.id}'),
                       tooltip: 'إزالة من المفضلة',

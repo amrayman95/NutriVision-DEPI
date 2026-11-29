@@ -8,6 +8,7 @@ import '../../../daily_diary/domain/entities/daily_log_entity.dart';
 import '../../../smart_alternatives/presentation/cubit/smart_alternative_cubit.dart';
 import '../../domain/entities/food_item_entity.dart';
 import '../cubit/food_search_cubit.dart';
+import '../widgets/food_image_widget.dart';
 import 'custom_meal_builder_screen.dart';
 import 'food_details_calculator_screen.dart';
 
@@ -398,20 +399,9 @@ class _FoodItemCard extends StatelessWidget {
         ),
         child: Row(
           children: [
-            Container(
-              width: 46,
-              height: 46,
-              decoration: BoxDecoration(
-                color: AppColors.primaryGlow,
-                borderRadius:
-                    BorderRadius.circular(AppDimensions.buttonBorderRadius),
-              ),
-              child: Icon(
-                food.isCustomMeal
-                    ? Icons.layers_rounded
-                    : Icons.restaurant_rounded,
-                color: AppColors.primary,
-              ),
+            FoodImageWidget(
+              food: food,
+              size: 54,
             ),
             const SizedBox(width: 12),
             Expanded(

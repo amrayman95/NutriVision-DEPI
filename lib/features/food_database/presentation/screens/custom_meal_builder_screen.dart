@@ -8,6 +8,7 @@ import '../../../../core/widgets/custom_text_field.dart';
 import '../../data/datasources/egyptian_food_local_datasource.dart';
 import '../../domain/entities/food_item_entity.dart';
 import '../cubit/food_search_cubit.dart';
+import '../widgets/food_image_widget.dart';
 
 class CustomMealBuilderScreen extends StatefulWidget {
   const CustomMealBuilderScreen({super.key});
@@ -106,6 +107,8 @@ class _CustomMealBuilderScreenState extends State<CustomMealBuilderScreen> {
                     ),
                     child: Row(
                       children: [
+                        FoodImageWidget(food: _components[i].food, size: 40),
+                        const SizedBox(width: 10),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -276,6 +279,7 @@ class _IngredientPickerSheetState extends State<_IngredientPickerSheet> {
                 itemBuilder: (_, idx) {
                   final food = _filteredFoods[idx];
                   return ListTile(
+                    leading: FoodImageWidget(food: food, size: 42),
                     title: Text(
                       food.nameAr,
                       maxLines: 1,

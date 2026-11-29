@@ -10,6 +10,7 @@ import '../../../daily_diary/presentation/cubit/daily_diary_cubit.dart';
 import '../../../smart_alternatives/presentation/cubit/smart_alternative_cubit.dart';
 import '../../domain/entities/food_item_entity.dart';
 import '../cubit/gram_calculator_cubit.dart';
+import '../widgets/food_image_widget.dart';
 
 class FoodDetailsCalculatorScreen extends StatefulWidget {
   const FoodDetailsCalculatorScreen({
@@ -115,6 +116,11 @@ class _FoodDetailsCalculatorScreenState
                   child: ListView(
                     padding: const EdgeInsets.all(AppDimensions.screenPadding),
                     children: [
+                      FoodHeroBanner(
+                        food: widget.food,
+                        displayTitle: displayTitle,
+                      ),
+                      const SizedBox(height: 12),
                       if (widget.recommendationNoteAr != null &&
                           widget.recommendationNoteAr!.isNotEmpty) ...[
                         Container(
