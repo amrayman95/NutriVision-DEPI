@@ -1,23 +1,41 @@
+import 'dart:async';
 import 'dart:convert';
+
+import 'package:flutter/foundation.dart' show debugPrint, debugPrintStack;
 
 import '../../../../core/services/firestore_sync_service.dart';
 import '../../../../core/services/local_storage_service.dart';
 import '../../domain/entities/daily_log_entity.dart';
 
+class DailyLogSyncSummary {
+  const DailyLogSyncSummary({
+    required this.pendingCount,
+    required this.syncedCount,
+    required this.failedCount,
+    required this.isAuthenticated,
+    required this.isCloudSyncAvailable,
+  });
+
+  final int pendingCount;
+  final int syncedCount;
+  final int failedCount;
+  final bool isAuthenticated;
+  final bool isCloudSyncAvailable;
+
+  bool get shouldRetry =>
+      pendingCount > 0 && isAuthenticated && isCloudSyncAvailable;
+}
+
 /// Offline-first Daily Diary repository using Hive storage + Cloud Firestore
 /// sync under `users/{uid}/daily_logs/{dateKey}`.
 class DailyDiaryRepository {
-  const DailyDiaryRepository(
+  DailyDiaryRepository(
     LocalStorageService storage, {
     CloudSyncService cloudSync = const NoOpCloudSyncService(),
     String? Function()? uidProvider,
-  }) : this._(
-          storage,
-          cloudSync: cloudSync,
-          uidProvider: uidProvider,
-        );
+  }) : this._(storage, cloudSync: cloudSync, uidProvider: uidProvider);
 
-  const DailyDiaryRepository._(
+  DailyDiaryRepository._(
     this._storage, {
     required this._cloudSync,
     required this._uidProvider,
@@ -29,6 +47,8 @@ class DailyDiaryRepository {
 
   static const String _logsMapKey = 'daily_logs_v1';
   static const String _seededKey = 'daily_logs_seeded_v1';
+  Future<void> _writeQueue = Future<void>.value();
+  Future<DailyLogSyncSummary>? _syncInFlight;
 
   static String formatDateKey(DateTime date) {
     final y = date.year.toString().padLeft(4, '0');
@@ -40,49 +60,61 @@ class DailyDiaryRepository {
   Future<Map<String, DailyLogEntity>> loadAllLogs({
     bool seedIfEmpty = true,
   }) async {
-    var localLogs = _readLocalLogs();
-
-    // Merge remote Firestore logs if user is authenticated.
+    final remoteLogs = <String, DailyLogEntity>{};
     final uid = _uidProvider?.call();
-    if (uid != null && uid.isNotEmpty) {
-      final remoteLogs = await _cloudSync.fetchDailyLogs(uid);
-      if (remoteLogs.isNotEmpty) {
-        localLogs = {
-          ...localLogs,
-          ...remoteLogs,
-        };
-        await _saveAll(localLogs);
+    final cloudAvailable = _isCloudSyncAvailable;
+    if (uid != null && uid.isNotEmpty && cloudAvailable) {
+      try {
+        remoteLogs.addAll(await _cloudSync.fetchDailyLogs(uid));
+      } catch (error, stackTrace) {
+        _logSyncError('fetch', error, stackTrace);
       }
     }
 
-    if (localLogs.isNotEmpty) {
-      return localLogs;
-    }
+    return _withLocalWrite(() async {
+      final localLogs = _readLocalLogs();
+      final merged = Map<String, DailyLogEntity>.from(remoteLogs);
 
-    if (seedIfEmpty && _storage.getString(_seededKey) != 'true') {
-      final seeded = _createSeedLogs(DateTime.now());
-      await _saveAll(seeded);
-      await _storage.setString(_seededKey, 'true');
-      return seeded;
-    }
+      for (final entry in localLogs.entries) {
+        if (entry.value.isPendingSync || !merged.containsKey(entry.key)) {
+          merged[entry.key] = entry.value;
+        }
+      }
 
-    return {};
+      if (merged.isNotEmpty) {
+        if (remoteLogs.isNotEmpty) {
+          await _saveAll(merged);
+        }
+        return merged;
+      }
+
+      if (seedIfEmpty && _storage.getString(_seededKey) != 'true') {
+        final seeded = _createSeedLogs(DateTime.now());
+        await _saveAll(seeded);
+        await _storage.setString(_seededKey, 'true');
+        return seeded;
+      }
+
+      return <String, DailyLogEntity>{};
+    });
   }
 
   Map<String, DailyLogEntity> _readLocalLogs() {
     final raw = _storage.getString(_logsMapKey);
     if (raw == null || raw.isEmpty) return {};
-    try {
-      final decoded = jsonDecode(raw) as Map<String, dynamic>;
-      return decoded.map(
-        (k, v) => MapEntry(
-          k,
-          DailyLogEntity.fromJson(Map<String, dynamic>.from(v as Map)),
-        ),
-      );
-    } catch (_) {
-      return {};
-    }
+    final decoded = jsonDecode(raw) as Map<String, dynamic>;
+    return decoded.map(
+      (k, v) => MapEntry(
+        k,
+        DailyLogEntity.fromJson(Map<String, dynamic>.from(v as Map)),
+      ),
+    );
+  }
+
+  Future<Map<String, DailyLogEntity>> loadLocalLogs() {
+    return _withLocalWrite(
+      () async => Map<String, DailyLogEntity>.from(_readLocalLogs()),
+    );
   }
 
   Future<DailyLogEntity> getLogForDate(DateTime date) async {
@@ -92,54 +124,114 @@ class DailyDiaryRepository {
   }
 
   Future<void> saveLog(DailyLogEntity log) async {
-    final all = _readLocalLogs();
-    all[log.dateKey] = log;
-    await _saveAll(all);
-
-    final uid = _uidProvider?.call();
-    if (uid != null && uid.isNotEmpty) {
-      try {
-        await _cloudSync.saveDailyLog(uid, log);
-        all[log.dateKey] = log.copyWith(isPendingSync: false);
-        await _saveAll(all);
-      } catch (_) {
-        // Keep isPendingSync = true locally until next sync.
-      }
-    }
+    await _withLocalWrite(() async {
+      final all = _readLocalLogs();
+      all[log.dateKey] = log.copyWith(isPendingSync: true);
+      await _saveAll(all);
+    });
   }
 
-  Future<int> markAllSynced() async {
-    final all = _readLocalLogs();
-    final uid = _uidProvider?.call();
-    var syncedCount = 0;
-    final updated = <String, DailyLogEntity>{};
+  Future<DailyLogSyncSummary> syncPendingLogs() {
+    final inFlight = _syncInFlight;
+    if (inFlight != null) return inFlight;
 
-    for (final entry in all.entries) {
-      if (entry.value.isPendingSync) {
-        if (uid != null && uid.isNotEmpty) {
-          try {
-            await _cloudSync.saveDailyLog(uid, entry.value);
-            syncedCount++;
-            updated[entry.key] = entry.value.copyWith(isPendingSync: false);
-          } catch (_) {
-            updated[entry.key] = entry.value;
-          }
-        } else {
-          syncedCount++;
-          updated[entry.key] = entry.value.copyWith(isPendingSync: false);
-        }
-      } else {
-        updated[entry.key] = entry.value;
+    late final Future<DailyLogSyncSummary> operation;
+    operation = _syncPendingLogs().whenComplete(() {
+      if (identical(_syncInFlight, operation)) {
+        _syncInFlight = null;
+      }
+    });
+    _syncInFlight = operation;
+    return operation;
+  }
+
+  Future<DailyLogSyncSummary> _syncPendingLogs() async {
+    final uid = _uidProvider?.call();
+    final available = _isCloudSyncAvailable;
+    final localLogs = await loadLocalLogs();
+    final pending = localLogs.values
+        .where((log) => log.isPendingSync)
+        .toList(growable: false);
+
+    if (pending.isEmpty || uid == null || uid.isEmpty || !available) {
+      return DailyLogSyncSummary(
+        pendingCount: pending.length,
+        syncedCount: 0,
+        failedCount: 0,
+        isAuthenticated: uid != null && uid.isNotEmpty,
+        isCloudSyncAvailable: available,
+      );
+    }
+
+    var syncedCount = 0;
+    var failedCount = 0;
+    for (final log in pending) {
+      try {
+        await _cloudSync.saveDailyLog(uid, log.copyWith(isPendingSync: false));
+        final markedSynced = await _markSyncedIfUnchanged(log);
+        if (markedSynced) syncedCount++;
+      } catch (error, stackTrace) {
+        failedCount++;
+        _logSyncError('sync ${log.dateKey}', error, stackTrace);
       }
     }
-    await _saveAll(updated);
-    return syncedCount;
+
+    final latestLogs = await loadLocalLogs();
+    return DailyLogSyncSummary(
+      pendingCount: latestLogs.values.where((log) => log.isPendingSync).length,
+      syncedCount: syncedCount,
+      failedCount: failedCount,
+      isAuthenticated: true,
+      isCloudSyncAvailable: true,
+    );
+  }
+
+  Future<bool> _markSyncedIfUnchanged(DailyLogEntity uploadedLog) {
+    return _withLocalWrite(() async {
+      final all = _readLocalLogs();
+      final current = all[uploadedLog.dateKey];
+      if (current == null ||
+          !current.isPendingSync ||
+          !_hasSameData(current, uploadedLog)) {
+        return false;
+      }
+      all[uploadedLog.dateKey] = current.copyWith(isPendingSync: false);
+      await _saveAll(all);
+      return true;
+    });
+  }
+
+  bool _hasSameData(DailyLogEntity first, DailyLogEntity second) =>
+      first.copyWith(isPendingSync: false) ==
+      second.copyWith(isPendingSync: false);
+
+  bool get _isCloudSyncAvailable {
+    final cloudSync = _cloudSync;
+    if (cloudSync is CloudSyncAvailability) {
+      return (cloudSync as CloudSyncAvailability).isAvailable;
+    }
+    return true;
+  }
+
+  Future<T> _withLocalWrite<T>(Future<T> Function() action) {
+    final completer = Completer<T>();
+    _writeQueue = _writeQueue.then((_) async {
+      try {
+        completer.complete(await action());
+      } catch (error, stackTrace) {
+        completer.completeError(error, stackTrace);
+      }
+    });
+    return completer.future;
+  }
+
+  void _logSyncError(String operation, Object error, StackTrace stackTrace) {
+    debugPrint('Daily diary sync $operation failed: $error');
+    debugPrintStack(stackTrace: stackTrace);
   }
 
   Future<void> _saveAll(Map<String, DailyLogEntity> logs) async {
-    final encoded = jsonEncode(
-      logs.map((k, v) => MapEntry(k, v.toJson())),
-    );
+    final encoded = jsonEncode(logs.map((k, v) => MapEntry(k, v.toJson())));
     await _storage.setString(_logsMapKey, encoded);
   }
 

@@ -1,3 +1,4 @@
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -7,6 +8,7 @@ import '../../features/auth_tdee/data/repositories/user_profile_repository.dart'
 import '../../features/auth_tdee/presentation/cubit/auth_cubit.dart';
 import '../../features/auth_tdee/presentation/cubit/tdee_calculator_cubit.dart';
 import '../../features/daily_diary/data/repositories/daily_diary_repository.dart';
+import '../../features/daily_diary/domain/entities/daily_log_entity.dart';
 import '../../features/daily_diary/presentation/cubit/daily_diary_cubit.dart';
 import '../../features/dashboard_analytics/presentation/cubit/analytics_cubit.dart';
 import '../../features/dashboard_analytics/presentation/cubit/dashboard_cubit.dart';
@@ -29,12 +31,14 @@ class AppProviders extends StatelessWidget {
     required this.authGateway,
     required this.cloudSync,
     required this.child,
+    this.connectivity,
     this.config = const AppConfig(),
   });
 
   final LocalStorageService storage;
   final AuthGateway authGateway;
   final CloudSyncService cloudSync;
+  final Connectivity? connectivity;
   final AppConfig config;
   final Widget child;
 
@@ -62,25 +66,25 @@ class AppProviders extends StatelessWidget {
     return MultiBlocProvider(
       providers: [
         BlocProvider<AuthCubit>(
-          create: (_) => AuthCubit(
-            repository: profileRepo,
-            authGateway: authGateway,
-          )..checkSession(),
+          create: (_) =>
+              AuthCubit(repository: profileRepo, authGateway: authGateway)
+                ..checkSession(),
         ),
         BlocProvider<TdeeCalculatorCubit>(
           create: (_) => TdeeCalculatorCubit(repository: profileRepo),
         ),
         BlocProvider<AiScannerCubit>(
-          create: (_) => AiScannerInjection.createCubit(
-            config: config,
-            dio: dio,
-          ),
+          create: (_) =>
+              AiScannerInjection.createCubit(config: config, dio: dio),
         ),
         BlocProvider<FoodSearchCubit>(
           create: (_) => FoodSearchCubit(dataSource: foodDataSource),
         ),
         BlocProvider<DailyDiaryCubit>(
-          create: (_) => DailyDiaryCubit(repository: diaryRepo)..loadInitial(),
+          create: (_) => DailyDiaryCubit(
+            repository: diaryRepo,
+            connectivityChanges: connectivity?.onConnectivityChanged,
+          )..loadInitial(),
         ),
         BlocProvider<SmartAlternativeCubit>(
           create: (_) => SmartAlternativeCubit(dataSource: smartAltDataSource),
@@ -117,21 +121,22 @@ class _CrossModuleSyncListener extends StatelessWidget {
     final profile = context.read<TdeeCalculatorCubit>().state.profile;
     final diaryState = context.read<DailyDiaryCubit>().state;
     final todayKey = DailyDiaryRepository.formatDateKey(DateTime.now());
-    final todayLog = diaryState.allLogs[todayKey] ?? diaryState.currentLog;
+    final todayLog =
+        diaryState.allLogs[todayKey] ?? DailyLogEntity.empty(todayKey);
 
     context.read<DashboardCubit>().sync(
-          profile: profile,
-          todayLog: todayLog,
-          streakDays: diaryState.streakDays,
-        );
+      profile: profile,
+      todayLog: todayLog,
+      streakDays: diaryState.streakDays,
+    );
 
     context.read<AnalyticsCubit>().updateFromLogs(diaryState.allLogs);
 
     context.read<MealRecommendationCubit>().recalculate(
-          remainingCalories: profile.targetCalories - todayLog.totalCalories,
-          remainingProteinGrams:
-              profile.targetProteinGrams - todayLog.totalProteinGrams,
-        );
+      remainingCalories: profile.targetCalories - todayLog.totalCalories,
+      remainingProteinGrams:
+          profile.targetProteinGrams - todayLog.totalProteinGrams,
+    );
   }
 
   @override

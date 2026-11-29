@@ -1,4 +1,8 @@
+import 'dart:async';
+
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:equatable/equatable.dart';
+import 'package:flutter/foundation.dart' show debugPrint, debugPrintStack;
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../ai_scanner/domain/entities/analyzed_meal_entity.dart';
@@ -57,27 +61,49 @@ class DailyDiaryState extends Equatable {
   }
 
   @override
-  List<Object?> get props =>
-      [selectedDate, currentLog, allLogs, isSyncing, isLoading];
+  List<Object?> get props => [
+    selectedDate,
+    currentLog,
+    allLogs,
+    isSyncing,
+    isLoading,
+  ];
 }
 
 class DailyDiaryCubit extends Cubit<DailyDiaryState> {
-  DailyDiaryCubit({required DailyDiaryRepository repository})
-      : this._(repository: repository);
+  DailyDiaryCubit({
+    required DailyDiaryRepository repository,
+    Stream<List<ConnectivityResult>>? connectivityChanges,
+  }) : this._(repository: repository, connectivityChanges: connectivityChanges);
 
-  DailyDiaryCubit._({required this._repository})
-      : super(
-          DailyDiaryState(
-            selectedDate: _todayDate(),
-            currentLog: DailyLogEntity.empty(
-              DailyDiaryRepository.formatDateKey(_todayDate()),
-            ),
-            allLogs: const {},
-            isLoading: true,
-          ),
-        );
+  DailyDiaryCubit._({
+    required this._repository,
+    required Stream<List<ConnectivityResult>>? connectivityChanges,
+  }) : super(
+         DailyDiaryState(
+           selectedDate: _todayDate(),
+           currentLog: DailyLogEntity.empty(
+             DailyDiaryRepository.formatDateKey(_todayDate()),
+           ),
+           allLogs: const {},
+           isLoading: true,
+         ),
+       ) {
+    _connectivitySubscription = connectivityChanges?.listen(
+      _onConnectivityChanged,
+      onError: (Object error, StackTrace stackTrace) {
+        debugPrint('Daily diary connectivity listener failed: $error');
+        debugPrintStack(stackTrace: stackTrace);
+      },
+    );
+  }
 
   final DailyDiaryRepository _repository;
+  StreamSubscription<List<ConnectivityResult>>? _connectivitySubscription;
+  Timer? _retryTimer;
+  Future<void>? _syncInFlight;
+  bool _syncRequested = false;
+  int _retryAttempt = 0;
 
   static DateTime _todayDate() {
     final now = DateTime.now();
@@ -85,7 +111,9 @@ class DailyDiaryCubit extends Cubit<DailyDiaryState> {
   }
 
   Future<void> loadInitial() async {
-    final all = await _repository.loadAllLogs();
+    await _repository.loadAllLogs();
+    final all = await _repository.loadLocalLogs();
+    if (isClosed) return;
     final key = DailyDiaryRepository.formatDateKey(state.selectedDate);
     emit(
       state.copyWith(
@@ -94,6 +122,7 @@ class DailyDiaryCubit extends Cubit<DailyDiaryState> {
         isLoading: false,
       ),
     );
+    _startSync();
   }
 
   Future<void> selectDate(DateTime date) async {
@@ -101,6 +130,13 @@ class DailyDiaryCubit extends Cubit<DailyDiaryState> {
     final key = DailyDiaryRepository.formatDateKey(normalized);
     final log = state.allLogs[key] ?? DailyLogEntity.empty(key);
     emit(state.copyWith(selectedDate: normalized, currentLog: log));
+  }
+
+  Future<void> shiftSelectedDateBy(int days) {
+    final selectedDate = state.selectedDate;
+    return selectDate(
+      DateTime(selectedDate.year, selectedDate.month, selectedDate.day + days),
+    );
   }
 
   Future<void> addFoodItem({
@@ -159,10 +195,12 @@ class DailyDiaryCubit extends Cubit<DailyDiaryState> {
   }
 
   Future<void> updateItemWeight(String itemId, double newGrams) async {
-    final updatedItems = state.currentLog.items.map((item) {
-      if (item.id == itemId) return item.copyWithWeight(newGrams);
-      return item;
-    }).toList(growable: false);
+    final updatedItems = state.currentLog.items
+        .map((item) {
+          if (item.id == itemId) return item.copyWithWeight(newGrams);
+          return item;
+        })
+        .toList(growable: false);
 
     await _persistUpdatedLog(
       state.currentLog.copyWith(items: updatedItems, isPendingSync: true),
@@ -186,26 +224,101 @@ class DailyDiaryCubit extends Cubit<DailyDiaryState> {
     );
   }
 
-  Future<void> syncNow() async {
+  Future<void> syncNow() {
+    if (isClosed) return Future<void>.value();
+    final inFlight = _syncInFlight;
+    if (inFlight != null) return inFlight;
+
+    _retryTimer?.cancel();
+    _retryTimer = null;
+    late final Future<void> operation;
+    operation = _performSync().whenComplete(() {
+      if (identical(_syncInFlight, operation)) {
+        _syncInFlight = null;
+        if (_syncRequested) {
+          _syncRequested = false;
+          _startSync();
+        }
+      }
+    });
+    _syncInFlight = operation;
+    return operation;
+  }
+
+  Future<void> _performSync() async {
     emit(state.copyWith(isSyncing: true));
-    await Future<void>.delayed(const Duration(milliseconds: 450));
-    await _repository.markAllSynced();
-    final all = await _repository.loadAllLogs(seedIfEmpty: false);
-    final key = state.currentLog.dateKey;
-    emit(
-      state.copyWith(
-        allLogs: all,
-        currentLog: all[key] ?? state.currentLog.copyWith(isPendingSync: false),
-        isSyncing: false,
-      ),
+    try {
+      final result = await _repository.syncPendingLogs();
+      final all = await _repository.loadLocalLogs();
+      if (isClosed) return;
+      final key = DailyDiaryRepository.formatDateKey(state.selectedDate);
+      emit(
+        state.copyWith(
+          allLogs: all,
+          currentLog: all[key] ?? DailyLogEntity.empty(key),
+          isSyncing: false,
+        ),
+      );
+      if (result.shouldRetry) {
+        _scheduleRetry();
+      } else {
+        _retryAttempt = 0;
+      }
+    } catch (error, stackTrace) {
+      if (!isClosed) emit(state.copyWith(isSyncing: false));
+      Error.throwWithStackTrace(error, stackTrace);
+    }
+  }
+
+  void _onConnectivityChanged(List<ConnectivityResult> results) {
+    if (!results.any((result) => result != ConnectivityResult.none)) return;
+    _retryTimer?.cancel();
+    _retryTimer = null;
+    _retryAttempt = 0;
+    _startSync();
+  }
+
+  void _startSync() {
+    if (isClosed) return;
+    if (_syncInFlight != null) {
+      _syncRequested = true;
+      return;
+    }
+    unawaited(
+      syncNow().catchError((Object error, StackTrace stackTrace) {
+        debugPrint('Daily diary sync attempt failed: $error');
+        debugPrintStack(stackTrace: stackTrace);
+      }),
     );
   }
 
+  void _scheduleRetry() {
+    if (isClosed || _retryTimer != null) return;
+    final seconds = _retryAttempt >= 6 ? 300 : 5 * (1 << _retryAttempt);
+    _retryAttempt++;
+    _retryTimer = Timer(Duration(seconds: seconds), () {
+      _retryTimer = null;
+      _startSync();
+    });
+  }
+
   Future<void> _persistUpdatedLog(DailyLogEntity updatedLog) async {
+    final pendingLog = updatedLog.copyWith(isPendingSync: true);
     final updatedAll = Map<String, DailyLogEntity>.from(state.allLogs)
-      ..[updatedLog.dateKey] = updatedLog;
-    emit(state.copyWith(currentLog: updatedLog, allLogs: updatedAll));
-    await _repository.saveLog(updatedLog);
+      ..[pendingLog.dateKey] = pendingLog;
+    emit(state.copyWith(currentLog: pendingLog, allLogs: updatedAll));
+    await _repository.saveLog(pendingLog);
+    if (isClosed) return;
+    final all = await _repository.loadLocalLogs();
+    if (isClosed) return;
+    final key = DailyDiaryRepository.formatDateKey(state.selectedDate);
+    emit(
+      state.copyWith(
+        allLogs: all,
+        currentLog: all[key] ?? DailyLogEntity.empty(key),
+      ),
+    );
+    _startSync();
   }
 
   MealSlot _defaultSlotForNow() {
@@ -214,5 +327,12 @@ class DailyDiaryCubit extends Cubit<DailyDiaryState> {
     if (hour < 17) return MealSlot.lunch;
     if (hour < 22) return MealSlot.dinner;
     return MealSlot.snacks;
+  }
+
+  @override
+  Future<void> close() async {
+    _retryTimer?.cancel();
+    await _connectivitySubscription?.cancel();
+    await super.close();
   }
 }

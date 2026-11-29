@@ -19,40 +19,7 @@ class DailyDiaryScreen extends StatelessWidget {
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(
-        title: const Text('يوميات التغذية'),
-        actions: [
-          BlocBuilder<DailyDiaryCubit, DailyDiaryState>(
-            builder: (context, state) {
-              return IconButton(
-                tooltip: state.currentLog.isPendingSync
-                    ? 'بانتظار المزامنة (اضغط للمزامنة)'
-                    : 'تمت المزامنة',
-                onPressed: state.isSyncing
-                    ? null
-                    : () => context.read<DailyDiaryCubit>().syncNow(),
-                icon: state.isSyncing
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: AppColors.primary,
-                        ),
-                      )
-                    : Icon(
-                        state.currentLog.isPendingSync
-                            ? Icons.cloud_upload_outlined
-                            : Icons.cloud_done_rounded,
-                        color: state.currentLog.isPendingSync
-                            ? AppColors.carbs
-                            : AppColors.primary,
-                      ),
-              );
-            },
-          ),
-        ],
-      ),
+      appBar: AppBar(title: const Text('يوميات التغذية')),
       body: BlocBuilder<DailyDiaryCubit, DailyDiaryState>(
         builder: (context, state) {
           final log = state.currentLog;
@@ -66,6 +33,8 @@ class DailyDiaryScreen extends StatelessWidget {
                 selectedDate: state.selectedDate,
                 onDateSelected: (d) =>
                     context.read<DailyDiaryCubit>().selectDate(d),
+                onDateShifted: (days) =>
+                    context.read<DailyDiaryCubit>().shiftSelectedDateBy(days),
               ),
               const SizedBox(height: 14),
               // Summary bar
@@ -73,8 +42,9 @@ class DailyDiaryScreen extends StatelessWidget {
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
                   color: AppColors.surface,
-                  borderRadius:
-                      BorderRadius.circular(AppDimensions.cardBorderRadius),
+                  borderRadius: BorderRadius.circular(
+                    AppDimensions.cardBorderRadius,
+                  ),
                   border: Border.all(color: AppColors.border),
                 ),
                 child: Column(
@@ -177,75 +147,161 @@ class DailyDiaryScreen extends StatelessWidget {
   }
 }
 
-class _HorizontalCalendarStrip extends StatelessWidget {
+class _HorizontalCalendarStrip extends StatefulWidget {
   const _HorizontalCalendarStrip({
     required this.selectedDate,
     required this.onDateSelected,
+    required this.onDateShifted,
   });
 
   final DateTime selectedDate;
   final ValueChanged<DateTime> onDateSelected;
+  final ValueChanged<int> onDateShifted;
+
+  @override
+  State<_HorizontalCalendarStrip> createState() =>
+      _HorizontalCalendarStripState();
+}
+
+class _HorizontalCalendarStripState extends State<_HorizontalCalendarStrip> {
+  static const int _centerIndex = 100000;
+  static const int _itemCount = _centerIndex * 2 + 1;
+  static const double _itemExtent = 64;
+  static const double _initialScrollOffset = (_centerIndex - 6) * _itemExtent;
+
+  late final DateTime _originDate;
+  late final ScrollController _scrollController;
+  late DateTime _selectedDate;
+  double _selectionOffset = _initialScrollOffset;
+
+  @override
+  void initState() {
+    super.initState();
+    _originDate = _dateOnly(widget.selectedDate);
+    _selectedDate = _originDate;
+    _scrollController = ScrollController(
+      initialScrollOffset: _initialScrollOffset,
+    );
+  }
+
+  @override
+  void didUpdateWidget(covariant _HorizontalCalendarStrip oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!_sameDay(oldWidget.selectedDate, widget.selectedDate)) {
+      _selectedDate = _dateOnly(widget.selectedDate);
+      if (_scrollController.hasClients) {
+        _selectionOffset = _scrollController.offset;
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  bool _onScrollEnd(ScrollEndNotification notification) {
+    if (notification.depth != 0 ||
+        notification.metrics.axis != Axis.horizontal) {
+      return false;
+    }
+
+    final offset = _scrollController.offset;
+    final dayDelta = ((offset - _selectionOffset) / _itemExtent).round();
+    _selectionOffset = offset;
+    if (dayDelta != 0) {
+      _selectedDate = DateTime(
+        _selectedDate.year,
+        _selectedDate.month,
+        _selectedDate.day + dayDelta,
+      );
+      widget.onDateShifted(dayDelta);
+    }
+    return false;
+  }
+
+  void _selectDate(DateTime date) {
+    _selectedDate = _dateOnly(date);
+    if (_scrollController.hasClients) {
+      _selectionOffset = _scrollController.offset;
+    }
+    widget.onDateSelected(_selectedDate);
+  }
+
+  static DateTime _dateOnly(DateTime date) =>
+      DateTime(date.year, date.month, date.day);
+
+  static bool _sameDay(DateTime first, DateTime second) =>
+      first.year == second.year &&
+      first.month == second.month &&
+      first.day == second.day;
 
   @override
   Widget build(BuildContext context) {
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    final days = List.generate(
-      7,
-      (i) => today.subtract(Duration(days: 6 - i)),
-    );
-
     return SizedBox(
       height: 70,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        itemCount: days.length,
-        separatorBuilder: (_, _) => const SizedBox(width: 8),
-        itemBuilder: (context, index) {
-          final day = days[index];
-          final isSelected = day.year == selectedDate.year &&
-              day.month == selectedDate.month &&
-              day.day == selectedDate.day;
-          final dayName = DateFormat('E', 'ar').format(day);
+      child: NotificationListener<ScrollEndNotification>(
+        onNotification: _onScrollEnd,
+        child: ListView.builder(
+          key: const Key('daily_diary_calendar_slider'),
+          controller: _scrollController,
+          scrollDirection: Axis.horizontal,
+          itemCount: _itemCount,
+          itemExtent: _itemExtent,
+          itemBuilder: (context, index) {
+            final day = DateTime(
+              _originDate.year,
+              _originDate.month,
+              _originDate.day + index - _centerIndex,
+            );
+            final isSelected = _sameDay(day, widget.selectedDate);
+            final dayName = DateFormat('E', 'ar').format(day);
 
-          return GestureDetector(
-            onTap: () => onDateSelected(day),
-            child: Container(
-              width: 56,
-              decoration: BoxDecoration(
-                color: isSelected ? AppColors.primary : AppColors.surface,
-                borderRadius:
-                    BorderRadius.circular(AppDimensions.buttonBorderRadius),
-                border: Border.all(
-                  color: isSelected ? AppColors.primary : AppColors.border,
+            return Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: GestureDetector(
+                key: ValueKey<DateTime>(day),
+                onTap: () => _selectDate(day),
+                child: Container(
+                  width: 56,
+                  decoration: BoxDecoration(
+                    color: isSelected ? AppColors.primary : AppColors.surface,
+                    borderRadius: BorderRadius.circular(
+                      AppDimensions.buttonBorderRadius,
+                    ),
+                    border: Border.all(
+                      color: isSelected ? AppColors.primary : AppColors.border,
+                    ),
+                  ),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        dayName,
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: isSelected
+                              ? AppColors.textPrimary
+                              : AppColors.textSecondary,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        '${day.day}',
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    dayName,
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: isSelected
-                          ? AppColors.textPrimary
-                          : AppColors.textSecondary,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    '${day.day}',
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.textPrimary,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          );
-        },
+            );
+          },
+        ),
       ),
     );
   }
@@ -318,7 +374,10 @@ class _MealSlotExpandableCard extends StatelessWidget {
                 padding: EdgeInsets.only(bottom: 14, right: 16, left: 16),
                 child: Text(
                   'لم يتم تسجيل أصناف بعد — اضغط + للإضافة',
-                  style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
+                  style: TextStyle(
+                    color: AppColors.textSecondary,
+                    fontSize: 12,
+                  ),
                 ),
               )
             else
@@ -370,8 +429,9 @@ class _MealSlotExpandableCard extends StatelessWidget {
     BuildContext context,
     LoggedMealItemEntity item,
   ) async {
-    final controller =
-        TextEditingController(text: item.weightGrams.round().toString());
+    final controller = TextEditingController(
+      text: item.weightGrams.round().toString(),
+    );
     final updated = await showDialog<double>(
       context: context,
       builder: (dialogCtx) {
@@ -389,11 +449,9 @@ class _MealSlotExpandableCard extends StatelessWidget {
               child: const Text('إلغاء'),
             ),
             ElevatedButton(
-              onPressed: () => Navigator.of(dialogCtx)
-                  .pop(double.tryParse(controller.text)),
-              style: ElevatedButton.styleFrom(
-                minimumSize: const Size(100, 44),
-              ),
+              onPressed: () =>
+                  Navigator.of(dialogCtx).pop(double.tryParse(controller.text)),
+              style: ElevatedButton.styleFrom(minimumSize: const Size(100, 44)),
               child: const Text('حفظ'),
             ),
           ],
@@ -402,9 +460,7 @@ class _MealSlotExpandableCard extends StatelessWidget {
     );
     controller.dispose();
     if (updated != null && context.mounted) {
-      await context
-          .read<DailyDiaryCubit>()
-          .updateItemWeight(item.id, updated);
+      await context.read<DailyDiaryCubit>().updateItemWeight(item.id, updated);
     }
   }
 }

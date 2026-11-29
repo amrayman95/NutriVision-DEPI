@@ -1,7 +1,9 @@
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:intl/date_symbol_data_local.dart';
 
 import 'core/di/app_injection.dart';
 import 'core/services/firebase_auth_service.dart';
@@ -19,6 +21,7 @@ const String _googleWebClientId =
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await initializeDateFormatting('ar');
   final storage = await HiveLocalStorageService.init();
 
   var firebaseReady = false;
@@ -38,6 +41,7 @@ Future<void> main() async {
       cloudSync: firebaseReady
           ? FirestoreCloudSyncService()
           : const NoOpCloudSyncService(),
+      connectivity: firebaseReady ? Connectivity() : null,
     ),
   );
 }
@@ -48,12 +52,14 @@ class NutriVisionApp extends StatelessWidget {
     required this.storage,
     this.authGateway,
     this.cloudSync,
+    this.connectivity,
     this.skipSplash = false,
   });
 
   final LocalStorageService storage;
   final AuthGateway? authGateway;
   final CloudSyncService? cloudSync;
+  final Connectivity? connectivity;
   final bool skipSplash;
 
   @override
@@ -62,6 +68,7 @@ class NutriVisionApp extends StatelessWidget {
       storage: storage,
       authGateway: authGateway ?? LocalFallbackAuthGateway(),
       cloudSync: cloudSync ?? const NoOpCloudSyncService(),
+      connectivity: connectivity,
       child: MaterialApp(
         title: 'NutriVision',
         debugShowCheckedModeBanner: false,

@@ -21,12 +21,20 @@ abstract interface class CloudSyncService {
   Future<void> saveWeightEntry(String uid, WeightEntryEntity entry);
 }
 
+abstract interface class CloudSyncAvailability {
+  bool get isAvailable;
+}
+
 /// Real Cloud Firestore implementation under `users/{uid}/...` in `depi-6bb94`.
-class FirestoreCloudSyncService implements CloudSyncService {
+class FirestoreCloudSyncService
+    implements CloudSyncService, CloudSyncAvailability {
   FirestoreCloudSyncService({FirebaseFirestore? firestore})
-      : _firestore = firestore ?? FirebaseFirestore.instance;
+    : _firestore = firestore ?? FirebaseFirestore.instance;
 
   final FirebaseFirestore _firestore;
+
+  @override
+  bool get isAvailable => true;
 
   DocumentReference<Map<String, dynamic>> _userDoc(String uid) =>
       _firestore.collection('users').doc(uid);
@@ -45,43 +53,33 @@ class FirestoreCloudSyncService implements CloudSyncService {
 
   @override
   Future<void> saveUserProfile(String uid, UserProfileEntity profile) async {
-    await _userDoc(uid).set(
-      {
-        ...profile.toJson(),
-        'updatedAt': FieldValue.serverTimestamp(),
-      },
-      SetOptions(merge: true),
-    );
+    await _userDoc(uid).set({
+      ...profile.toJson(),
+      'updatedAt': FieldValue.serverTimestamp(),
+    }, SetOptions(merge: true));
   }
 
   @override
   Future<Map<String, DailyLogEntity>> fetchDailyLogs(String uid) async {
-    try {
-      final snapshot = await _userDoc(uid).collection('daily_logs').get();
-      final logs = <String, DailyLogEntity>{};
-      for (final doc in snapshot.docs) {
-        final data = doc.data();
-        final parsed = DailyLogEntity.fromJson({
-          ...data,
-          'dateKey': data['dateKey'] ?? doc.id,
-        });
-        logs[parsed.dateKey] = parsed.copyWith(isPendingSync: false);
-      }
-      return logs;
-    } catch (_) {
-      return const {};
+    final snapshot = await _userDoc(uid).collection('daily_logs').get();
+    final logs = <String, DailyLogEntity>{};
+    for (final doc in snapshot.docs) {
+      final data = doc.data();
+      final parsed = DailyLogEntity.fromJson({
+        ...data,
+        'dateKey': data['dateKey'] ?? doc.id,
+      });
+      logs[parsed.dateKey] = parsed.copyWith(isPendingSync: false);
     }
+    return logs;
   }
 
   @override
   Future<void> saveDailyLog(String uid, DailyLogEntity log) async {
-    await _userDoc(uid).collection('daily_logs').doc(log.dateKey).set(
-      {
-        ...log.copyWith(isPendingSync: false).toJson(),
-        'updatedAt': FieldValue.serverTimestamp(),
-      },
-      SetOptions(merge: true),
-    );
+    await _userDoc(uid).collection('daily_logs').doc(log.dateKey).set({
+      ...log.copyWith(isPendingSync: false).toJson(),
+      'updatedAt': FieldValue.serverTimestamp(),
+    }, SetOptions(merge: true));
   }
 
   @override
@@ -98,13 +96,10 @@ class FirestoreCloudSyncService implements CloudSyncService {
 
   @override
   Future<void> saveCustomMeal(String uid, FoodItemEntity meal) async {
-    await _userDoc(uid).collection('custom_meals').doc(meal.id).set(
-      {
-        ...meal.toJson(),
-        'updatedAt': FieldValue.serverTimestamp(),
-      },
-      SetOptions(merge: true),
-    );
+    await _userDoc(uid).collection('custom_meals').doc(meal.id).set({
+      ...meal.toJson(),
+      'updatedAt': FieldValue.serverTimestamp(),
+    }, SetOptions(merge: true));
   }
 
   @override
@@ -123,19 +118,19 @@ class FirestoreCloudSyncService implements CloudSyncService {
 
   @override
   Future<void> saveWeightEntry(String uid, WeightEntryEntity entry) async {
-    await _userDoc(uid).collection('weight_entries').doc(entry.id).set(
-      {
-        ...entry.toJson(),
-        'updatedAt': FieldValue.serverTimestamp(),
-      },
-      SetOptions(merge: true),
-    );
+    await _userDoc(uid).collection('weight_entries').doc(entry.id).set({
+      ...entry.toJson(),
+      'updatedAt': FieldValue.serverTimestamp(),
+    }, SetOptions(merge: true));
   }
 }
 
 /// No-op sync service used in tests or offline desktop environments.
-class NoOpCloudSyncService implements CloudSyncService {
+class NoOpCloudSyncService implements CloudSyncService, CloudSyncAvailability {
   const NoOpCloudSyncService();
+
+  @override
+  bool get isAvailable => false;
 
   @override
   Future<Map<String, DailyLogEntity>> fetchDailyLogs(String uid) async =>
