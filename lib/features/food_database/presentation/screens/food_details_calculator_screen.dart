@@ -7,6 +7,7 @@ import '../../../../core/widgets/custom_primary_button.dart';
 import '../../../../core/widgets/macro_badge.dart';
 import '../../../daily_diary/domain/entities/daily_log_entity.dart';
 import '../../../daily_diary/presentation/cubit/daily_diary_cubit.dart';
+import '../../../smart_alternatives/presentation/cubit/smart_alternative_cubit.dart';
 import '../../domain/entities/food_item_entity.dart';
 import '../cubit/gram_calculator_cubit.dart';
 
@@ -15,10 +16,16 @@ class FoodDetailsCalculatorScreen extends StatefulWidget {
     super.key,
     required this.food,
     this.initialSlot,
+    this.initialGrams,
+    this.customTitleAr,
+    this.recommendationNoteAr,
   });
 
   final FoodItemEntity food;
   final MealSlot? initialSlot;
+  final double? initialGrams;
+  final String? customTitleAr;
+  final String? recommendationNoteAr;
 
   @override
   State<FoodDetailsCalculatorScreen> createState() =>
@@ -35,8 +42,8 @@ class _FoodDetailsCalculatorScreenState
     super.initState();
     _selectedSlot = widget.initialSlot ?? MealSlot.lunch;
     final firstUnit = widget.food.availableUnits.first;
-    final initialGrams =
-        firstUnit.gramsPerUnit == 1 ? 100.0 : firstUnit.gramsPerUnit;
+    final initialGrams = widget.initialGrams ??
+        (firstUnit.gramsPerUnit == 1 ? 100.0 : firstUnit.gramsPerUnit);
     _gramsController =
         TextEditingController(text: initialGrams.round().toString());
   }
@@ -49,11 +56,54 @@ class _FoodDetailsCalculatorScreenState
 
   @override
   Widget build(BuildContext context) {
+    final displayTitle = widget.customTitleAr ?? widget.food.nameAr;
+
     return BlocProvider(
-      create: (_) => GramCalculatorCubit(widget.food),
+      create: (_) => GramCalculatorCubit(
+        widget.food,
+        initialGrams: widget.initialGrams,
+      ),
       child: Scaffold(
         backgroundColor: AppColors.background,
-        appBar: AppBar(title: Text(widget.food.nameAr)),
+        appBar: AppBar(
+          title: Text(
+            displayTitle,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          actions: [
+            BlocBuilder<SmartAlternativeCubit, SmartAlternativeState>(
+              builder: (context, altState) {
+                final isFav = altState.isFavorite(widget.food.id);
+                return IconButton(
+                  key: const Key('details_favorite_button'),
+                  tooltip: isFav ? 'إزالة من المفضلة' : 'إضافة للمفضلة',
+                  icon: Icon(
+                    isFav
+                        ? Icons.favorite_rounded
+                        : Icons.favorite_border_rounded,
+                    color: isFav ? AppColors.fats : AppColors.textSecondary,
+                  ),
+                  onPressed: () async {
+                    final added = await context
+                        .read<SmartAlternativeCubit>()
+                        .toggleFavorite(widget.food);
+                    if (!context.mounted) return;
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(
+                          added
+                              ? 'تمت إضافة "${widget.food.nameAr}" إلى المفضلة'
+                              : 'تمت إزالة "${widget.food.nameAr}" من المفضلة',
+                        ),
+                      ),
+                    );
+                  },
+                );
+              },
+            ),
+          ],
+        ),
         body: BlocBuilder<GramCalculatorCubit, GramCalculatorState>(
           builder: (context, state) {
             final cubit = context.read<GramCalculatorCubit>();
@@ -64,6 +114,44 @@ class _FoodDetailsCalculatorScreenState
                   child: ListView(
                     padding: const EdgeInsets.all(AppDimensions.screenPadding),
                     children: [
+                      if (widget.recommendationNoteAr != null &&
+                          widget.recommendationNoteAr!.isNotEmpty) ...[
+                        Container(
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: AppColors.primaryGlow,
+                            borderRadius: BorderRadius.circular(
+                              AppDimensions.buttonBorderRadius,
+                            ),
+                            border: Border.all(
+                              color: AppColors.primary.withValues(alpha: 0.5),
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              const Icon(
+                                Icons.auto_awesome_rounded,
+                                color: AppColors.primary,
+                                size: 20,
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  widget.recommendationNoteAr!,
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .bodySmall
+                                      ?.copyWith(
+                                        color: AppColors.textPrimary,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                      ],
                       // Total calories & macros live card
                       Container(
                         padding: const EdgeInsets.all(16),
@@ -76,6 +164,18 @@ class _FoodDetailsCalculatorScreenState
                         ),
                         child: Column(
                           children: [
+                            Text(
+                              displayTitle,
+                              textAlign: TextAlign.center,
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .titleMedium
+                                  ?.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.textPrimary,
+                                  ),
+                            ),
+                            const SizedBox(height: 6),
                             Text(
                               '${state.calories.round()} سعرة حرارية',
                               key: const Key('gram_calc_calories'),

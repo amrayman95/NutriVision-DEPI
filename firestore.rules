@@ -41,6 +41,8 @@ service cloud.firestore {
     //
     // Subcollection: users/{userId}/custom_meals
     // Document ID: {mealId}
+    // Subcollection: users/{userId}/favorites
+    // Document ID: {foodId} (FoodItemEntity JSON, shares schema with custom_meals)
     // Fields:
     //   - id: string (required, immutable, 1..128 chars)
     //   - nameAr: string (required, 1..150 chars)
@@ -329,6 +331,16 @@ service cloud.firestore {
 
       // User-created custom meals
       match /custom_meals/{mealId} {
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidCustomMeal(request.resource.data);
+        allow update: if isOwner(userId) &&
+          isValidCustomMeal(request.resource.data) &&
+          areImmutableFieldsUnchanged(['id']);
+        allow delete: if isOwner(userId);
+      }
+
+      // User favorite foods (FoodItemEntity JSON)
+      match /favorites/{foodId} {
         allow read: if isOwner(userId);
         allow create: if isOwner(userId) && isValidCustomMeal(request.resource.data);
         allow update: if isOwner(userId) &&

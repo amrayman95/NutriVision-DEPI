@@ -57,7 +57,11 @@ class AppProviders extends StatelessWidget {
       cloudSync: cloudSync,
       uidProvider: currentUid,
     );
-    final smartAltDataSource = SmartAlternativesLocalDataSource(storage);
+    final smartAltDataSource = SmartAlternativesLocalDataSource(
+      storage,
+      cloudSync: cloudSync,
+      uidProvider: currentUid,
+    );
 
     return MultiBlocProvider(
       providers: [
@@ -83,7 +87,9 @@ class AppProviders extends StatelessWidget {
           create: (_) => DailyDiaryCubit(repository: diaryRepo)..loadInitial(),
         ),
         BlocProvider<SmartAlternativeCubit>(
-          create: (_) => SmartAlternativeCubit(dataSource: smartAltDataSource),
+          create: (_) =>
+              SmartAlternativeCubit(dataSource: smartAltDataSource)
+                ..loadFavorites(),
         ),
         BlocProvider<MealRecommendationCubit>(
           create: (_) => MealRecommendationCubit(),
@@ -143,6 +149,7 @@ class _CrossModuleSyncListener extends StatelessWidget {
             if (state is AuthAuthenticated) {
               ctx.read<TdeeCalculatorCubit>().loadFromProfile(state.profile);
               ctx.read<DailyDiaryCubit>().loadInitial();
+              ctx.read<SmartAlternativeCubit>().loadFavorites();
               _syncModules(ctx);
             }
           },

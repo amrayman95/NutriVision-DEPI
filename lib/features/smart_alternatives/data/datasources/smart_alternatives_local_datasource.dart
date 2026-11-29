@@ -1,16 +1,33 @@
 import 'dart:convert';
 
+import '../../../../core/services/firestore_sync_service.dart';
 import '../../../../core/services/local_storage_service.dart';
 import '../../../food_database/data/datasources/egyptian_food_local_datasource.dart';
 import '../../../food_database/domain/entities/food_item_entity.dart';
 import '../../domain/entities/smart_swap_entity.dart';
 
 class SmartAlternativesLocalDataSource {
-  const SmartAlternativesLocalDataSource(this._storage);
+  const SmartAlternativesLocalDataSource(
+    LocalStorageService storage, {
+    CloudSyncService cloudSync = const NoOpCloudSyncService(),
+    String? Function()? uidProvider,
+  }) : this._(
+          storage,
+          cloudSync: cloudSync,
+          uidProvider: uidProvider,
+        );
+
+  const SmartAlternativesLocalDataSource._(
+    this._storage, {
+    required this._cloudSync,
+    required this._uidProvider,
+  });
 
   final LocalStorageService _storage;
+  final CloudSyncService _cloudSync;
+  final String? Function()? _uidProvider;
 
-  static const String _favoritesKey = 'favorite_foods_v1';
+  static const String _favoritesKey = 'favorite_foods_v2';
 
   List<SmartSwapEntity> getSmartSwaps() {
     final foods = EgyptianFoodLocalDataSource.builtInFoods;
@@ -65,30 +82,71 @@ class SmartAlternativesLocalDataSource {
     ];
   }
 
-  List<FoodItemEntity> getDefaultFavorites() {
+  List<FoodItemEntity> getLocalFavorites() {
     final raw = _storage.getString(_favoritesKey);
-    if (raw != null && raw.isNotEmpty) {
-      try {
-        final list = jsonDecode(raw) as List<dynamic>;
-        return list
-            .map(
-              (e) =>
-                  FoodItemEntity.fromJson(Map<String, dynamic>.from(e as Map)),
-            )
-            .toList(growable: false);
-      } catch (_) {}
+    if (raw == null || raw.isEmpty) return const [];
+    try {
+      final list = jsonDecode(raw) as List<dynamic>;
+      return list
+          .map(
+            (e) =>
+                FoodItemEntity.fromJson(Map<String, dynamic>.from(e as Map)),
+          )
+          .toList(growable: false);
+    } catch (_) {
+      return const [];
     }
-
-    final foods = EgyptianFoodLocalDataSource.builtInFoods;
-    return [
-      foods.firstWhere((f) => f.id == 'prot_chicken_breast'),
-      foods.firstWhere((f) => f.id == 'eg_foul_medames'),
-      foods.firstWhere((f) => f.id == 'eg_qareesh_cheese'),
-      foods.firstWhere((f) => f.id == 'carb_oats'),
-    ];
   }
 
-  Future<void> saveFavorites(List<FoodItemEntity> favorites) async {
+  Future<List<FoodItemEntity>> loadFavorites() async {
+    final local = getLocalFavorites();
+    final uid = _uidProvider?.call();
+    if (uid != null && uid.isNotEmpty) {
+      final remote = await _cloudSync.fetchFavorites(uid);
+      if (remote.isNotEmpty) {
+        final mergedById = <String, FoodItemEntity>{
+          for (final item in local) item.id: item,
+          for (final item in remote) item.id: item,
+        };
+        final merged = mergedById.values.toList(growable: false);
+        await saveFavoritesLocally(merged);
+        return merged;
+      }
+    }
+    return local;
+  }
+
+  Future<void> addFavorite(FoodItemEntity food) async {
+    final current = getLocalFavorites();
+    final updated = [
+      food,
+      ...current.where((item) => item.id != food.id),
+    ];
+    await saveFavoritesLocally(updated);
+
+    final uid = _uidProvider?.call();
+    if (uid != null && uid.isNotEmpty) {
+      try {
+        await _cloudSync.saveFavorite(uid, food);
+      } catch (_) {}
+    }
+  }
+
+  Future<void> removeFavorite(String foodId) async {
+    final updated = getLocalFavorites()
+        .where((item) => item.id != foodId)
+        .toList(growable: false);
+    await saveFavoritesLocally(updated);
+
+    final uid = _uidProvider?.call();
+    if (uid != null && uid.isNotEmpty) {
+      try {
+        await _cloudSync.deleteFavorite(uid, foodId);
+      } catch (_) {}
+    }
+  }
+
+  Future<void> saveFavoritesLocally(List<FoodItemEntity> favorites) async {
     await _storage.setString(
       _favoritesKey,
       jsonEncode(favorites.map((e) => e.toJson()).toList()),

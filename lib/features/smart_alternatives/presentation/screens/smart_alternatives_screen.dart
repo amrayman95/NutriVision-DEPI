@@ -7,6 +7,7 @@ import '../../../../core/widgets/custom_primary_button.dart';
 import '../../../../core/widgets/macro_badge.dart';
 import '../../../daily_diary/domain/entities/daily_log_entity.dart';
 import '../../../daily_diary/presentation/cubit/daily_diary_cubit.dart';
+import '../../../food_database/presentation/screens/food_details_calculator_screen.dart';
 import '../../domain/entities/smart_swap_entity.dart';
 import '../cubit/meal_recommendation_cubit.dart';
 import '../cubit/smart_alternative_cubit.dart';
@@ -48,6 +49,20 @@ class SmartAlternativesScreen extends StatelessWidget {
 class _MacroFitTab extends StatelessWidget {
   const _MacroFitTab();
 
+  void _openDetails(BuildContext context, MacroFitMealEntity rec) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => FoodDetailsCalculatorScreen(
+          food: rec.baseFood,
+          initialSlot: MealSlot.dinner,
+          initialGrams: rec.recommendedGrams,
+          customTitleAr: rec.titleAr,
+          recommendationNoteAr: rec.subtitleAr,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return BlocBuilder<MealRecommendationCubit, MealRecommendationState>(
@@ -85,7 +100,7 @@ class _MacroFitTab extends StatelessWidget {
                           ),
                         ),
                         Text(
-                          'وعجز بروتين: ${state.remainingProteinGrams.round()} جم — وجبات محسوبة بالمللي:',
+                          'وعجز بروتين: ${state.remainingProteinGrams.round()} جم — اضغط على أي وجبة للتفاصيل:',
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
@@ -101,113 +116,181 @@ class _MacroFitTab extends StatelessWidget {
             ),
             const SizedBox(height: 14),
             for (final rec in state.recommendations) ...[
-              Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: AppColors.surface,
-                  borderRadius:
-                      BorderRadius.circular(AppDimensions.cardBorderRadius),
-                  border: Border.all(color: AppColors.border),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            rec.titleAr,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: Theme.of(context)
-                                .textTheme
-                                .titleMedium
-                                ?.copyWith(fontWeight: FontWeight.w700),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: AppColors.primaryGlow,
-                            borderRadius: BorderRadius.circular(
-                              AppDimensions.buttonBorderRadius,
+              InkWell(
+                key: Key('macro_fit_card_${rec.id}'),
+                onTap: () => _openDetails(context, rec),
+                borderRadius:
+                    BorderRadius.circular(AppDimensions.cardBorderRadius),
+                child: Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: AppColors.surface,
+                    borderRadius:
+                        BorderRadius.circular(AppDimensions.cardBorderRadius),
+                    border: Border.all(color: AppColors.border),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: Text(
+                              rec.titleAr,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .titleMedium
+                                  ?.copyWith(fontWeight: FontWeight.w700),
                             ),
                           ),
-                          child: Text(
-                            '${rec.recommendedGrams.round()} جم • ${rec.calories.round()} سعرة',
-                            style: const TextStyle(
-                              color: AppColors.primary,
-                              fontWeight: FontWeight.w700,
-                              fontSize: 12,
+                          const SizedBox(width: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppColors.primaryGlow,
+                              borderRadius: BorderRadius.circular(
+                                AppDimensions.buttonBorderRadius,
+                              ),
+                            ),
+                            child: Text(
+                              '${rec.recommendedGrams.round()} جم • ${rec.calories.round()} سعرة',
+                              style: const TextStyle(
+                                color: AppColors.primary,
+                                fontWeight: FontWeight.w700,
+                                fontSize: 12,
+                              ),
                             ),
                           ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      rec.subtitleAr,
-                      style: const TextStyle(
-                        color: AppColors.textSecondary,
-                        fontSize: 12,
+                          BlocBuilder<SmartAlternativeCubit,
+                              SmartAlternativeState>(
+                            builder: (context, altState) {
+                              final isFav =
+                                  altState.isFavorite(rec.baseFood.id);
+                              return IconButton(
+                                key: Key('rec_fav_${rec.id}'),
+                                visualDensity: VisualDensity.compact,
+                                tooltip: isFav
+                                    ? 'إزالة من المفضلة'
+                                    : 'إضافة للمفضلة',
+                                onPressed: () async {
+                                  final added = await context
+                                      .read<SmartAlternativeCubit>()
+                                      .toggleFavorite(rec.baseFood);
+                                  if (!context.mounted) return;
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text(
+                                        added
+                                            ? 'تم حفظ "${rec.baseFood.nameAr}" في المفضلة'
+                                            : 'تمت إزالة "${rec.baseFood.nameAr}" من المفضلة',
+                                      ),
+                                    ),
+                                  );
+                                },
+                                icon: Icon(
+                                  isFav
+                                      ? Icons.favorite_rounded
+                                      : Icons.favorite_border_rounded,
+                                  color: isFav
+                                      ? AppColors.fats
+                                      : AppColors.textSecondary,
+                                  size: 20,
+                                ),
+                              );
+                            },
+                          ),
+                        ],
                       ),
-                    ),
-                    const SizedBox(height: 10),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: MacroBadge(
-                            label: 'بروتين',
-                            grams: rec.proteinGrams,
-                            color: AppColors.protein,
-                            compact: true,
-                          ),
+                      const SizedBox(height: 4),
+                      Text(
+                        rec.subtitleAr,
+                        style: const TextStyle(
+                          color: AppColors.textSecondary,
+                          fontSize: 12,
                         ),
-                        const SizedBox(width: 6),
-                        Expanded(
-                          child: MacroBadge(
-                            label: 'كارب',
-                            grams: rec.carbsGrams,
-                            color: AppColors.carbs,
-                            compact: true,
+                      ),
+                      const SizedBox(height: 6),
+                      const Row(
+                        children: [
+                          Icon(
+                            Icons.open_in_new_rounded,
+                            size: 13,
+                            color: AppColors.primary,
                           ),
-                        ),
-                        const SizedBox(width: 6),
-                        Expanded(
-                          child: MacroBadge(
-                            label: 'دهون',
-                            grams: rec.fatsGrams,
-                            color: AppColors.fats,
-                            compact: true,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    CustomPrimaryButton(
-                      label: 'أضف لليوميات فوراً',
-                      icon: Icons.add_task_rounded,
-                      onPressed: () async {
-                        await context.read<DailyDiaryCubit>().addFoodItem(
-                              food: rec.baseFood,
-                              grams: rec.recommendedGrams,
-                              slot: MealSlot.dinner,
-                            );
-                        if (!context.mounted) return;
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text(
-                              'تمت إضافة ${rec.baseFood.nameAr} (${rec.recommendedGrams.round()} جم)',
+                          SizedBox(width: 4),
+                          Expanded(
+                            child: Text(
+                              'اضغط لقراءة التفاصيل وتعديل الوزن أو الوجبة',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: AppColors.primary,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
                           ),
-                        );
-                      },
-                    ),
-                  ],
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: MacroBadge(
+                              label: 'بروتين',
+                              grams: rec.proteinGrams,
+                              color: AppColors.protein,
+                              compact: true,
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: MacroBadge(
+                              label: 'كارب',
+                              grams: rec.carbsGrams,
+                              color: AppColors.carbs,
+                              compact: true,
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: MacroBadge(
+                              label: 'دهون',
+                              grams: rec.fatsGrams,
+                              color: AppColors.fats,
+                              compact: true,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      CustomPrimaryButton(
+                        label: 'أضف لليوميات فوراً',
+                        icon: Icons.add_task_rounded,
+                        onPressed: () async {
+                          await context.read<DailyDiaryCubit>().addFoodItem(
+                                food: rec.baseFood,
+                                grams: rec.recommendedGrams,
+                                slot: MealSlot.dinner,
+                              );
+                          if (!context.mounted) return;
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                'تمت إضافة ${rec.baseFood.nameAr} (${rec.recommendedGrams.round()} جم)',
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ],
+                  ),
                 ),
               ),
               const SizedBox(height: 12),
@@ -473,64 +556,134 @@ class _FavoritesTab extends StatelessWidget {
   Widget build(BuildContext context) {
     return BlocBuilder<SmartAlternativeCubit, SmartAlternativeState>(
       builder: (context, state) {
+        if (state.favorites.isEmpty) {
+          return Center(
+            child: Padding(
+              padding: const EdgeInsets.all(32),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const Icon(
+                    Icons.favorite_border_rounded,
+                    color: AppColors.textSecondary,
+                    size: 54,
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    'قائمة المفضلة فارغة حالياً',
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.textPrimary,
+                        ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'اضغط على علامة القلب ♥ بجانب أي وجبة في "آكل إيه دلوقتي؟" أو "الأطعمة" لحفظها هنا والوصول إليها بسرعة.',
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: AppColors.textSecondary,
+                        ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        }
+
         return ListView.separated(
           padding: const EdgeInsets.all(AppDimensions.screenPadding),
           itemCount: state.favorites.length,
           separatorBuilder: (_, _) => const SizedBox(height: 10),
           itemBuilder: (context, index) {
             final food = state.favorites[index];
-            return Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: AppColors.surface,
-                borderRadius:
-                    BorderRadius.circular(AppDimensions.cardBorderRadius),
-                border: Border.all(color: AppColors.border),
-              ),
-              child: Row(
-                children: [
-                  const Icon(Icons.favorite_rounded, color: AppColors.fats),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          food.nameAr,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontWeight: FontWeight.w700),
-                        ),
-                        Text(
-                          '${food.caloriesPer100g.round()} سعرة / 100 جم',
-                          style: const TextStyle(
-                            color: AppColors.textSecondary,
-                            fontSize: 12,
+            return InkWell(
+              onTap: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => FoodDetailsCalculatorScreen(food: food),
+                  ),
+                );
+              },
+              borderRadius:
+                  BorderRadius.circular(AppDimensions.cardBorderRadius),
+              child: Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: AppColors.surface,
+                  borderRadius:
+                      BorderRadius.circular(AppDimensions.cardBorderRadius),
+                  border: Border.all(color: AppColors.border),
+                ),
+                child: Row(
+                  children: [
+                    IconButton(
+                      key: Key('remove_fav_${food.id}'),
+                      tooltip: 'إزالة من المفضلة',
+                      onPressed: () async {
+                        final cubit = context.read<SmartAlternativeCubit>();
+                        await cubit.toggleFavorite(food);
+                        if (!context.mounted) return;
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text('تمت إزالة "${food.nameAr}" من المفضلة'),
+                            action: SnackBarAction(
+                              label: 'تراجع',
+                              textColor: AppColors.primary,
+                              onPressed: () => cubit.toggleFavorite(food),
+                            ),
                           ),
-                        ),
-                      ],
+                        );
+                      },
+                      icon: const Icon(
+                        Icons.favorite_rounded,
+                        color: AppColors.fats,
+                      ),
                     ),
-                  ),
-                  ElevatedButton(
-                    onPressed: () async {
-                      await context.read<DailyDiaryCubit>().addFoodItem(
-                            food: food,
-                            grams: 100,
-                            slot: MealSlot.snacks,
-                          );
-                      if (!context.mounted) return;
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text('تمت إضافة ${food.nameAr} (100 جم)'),
-                        ),
-                      );
-                    },
-                    style: ElevatedButton.styleFrom(
-                      minimumSize: const Size(84, 40),
+                    const SizedBox(width: 4),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            food.nameAr,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                          Text(
+                            '${food.caloriesPer100g.round()} سعرة / 100 جم • اضغط للتفاصيل',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: AppColors.textSecondary,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                    child: const Text('إضافة'),
-                  ),
-                ],
+                    const SizedBox(width: 8),
+                    ElevatedButton(
+                      onPressed: () async {
+                        await context.read<DailyDiaryCubit>().addFoodItem(
+                              food: food,
+                              grams: 100,
+                              slot: MealSlot.snacks,
+                            );
+                        if (!context.mounted) return;
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text('تمت إضافة ${food.nameAr} (100 جم)'),
+                          ),
+                        );
+                      },
+                      style: ElevatedButton.styleFrom(
+                        minimumSize: const Size(78, 40),
+                      ),
+                      child: const Text('إضافة'),
+                    ),
+                  ],
+                ),
               ),
             );
           },

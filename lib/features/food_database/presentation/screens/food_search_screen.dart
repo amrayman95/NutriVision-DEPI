@@ -5,6 +5,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_dimensions.dart';
 import '../../../../core/widgets/custom_text_field.dart';
 import '../../../daily_diary/domain/entities/daily_log_entity.dart';
+import '../../../smart_alternatives/presentation/cubit/smart_alternative_cubit.dart';
 import '../../domain/entities/food_item_entity.dart';
 import '../cubit/food_search_cubit.dart';
 import 'custom_meal_builder_screen.dart';
@@ -238,7 +239,38 @@ class _FoodItemCard extends StatelessWidget {
                 ],
               ),
             ),
-            const SizedBox(width: 8),
+            const SizedBox(width: 4),
+            BlocBuilder<SmartAlternativeCubit, SmartAlternativeState>(
+              builder: (context, altState) {
+                final isFav = altState.isFavorite(food.id);
+                return IconButton(
+                  key: Key('search_fav_${food.id}'),
+                  tooltip: isFav ? 'إزالة من المفضلة' : 'إضافة للمفضلة',
+                  onPressed: () async {
+                    final added = await context
+                        .read<SmartAlternativeCubit>()
+                        .toggleFavorite(food);
+                    if (!context.mounted) return;
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(
+                          added
+                              ? 'تم حفظ "${food.nameAr}" في المفضلة'
+                              : 'تمت إزالة "${food.nameAr}" من المفضلة',
+                        ),
+                      ),
+                    );
+                  },
+                  icon: Icon(
+                    isFav
+                        ? Icons.favorite_rounded
+                        : Icons.favorite_border_rounded,
+                    color: isFav ? AppColors.fats : AppColors.textSecondary,
+                    size: 20,
+                  ),
+                );
+              },
+            ),
             const Icon(
               Icons.chevron_left_rounded,
               color: AppColors.textSecondary,

@@ -38,14 +38,32 @@ class GramCalculatorState extends Equatable {
 
 /// Real-time gram & local unit calculator Cubit (Module 3 - Shahd).
 class GramCalculatorCubit extends Cubit<GramCalculatorState> {
-  GramCalculatorCubit(FoodItemEntity food)
+  GramCalculatorCubit(FoodItemEntity food, {double? initialGrams})
       : super(
-          GramCalculatorState(
-            food: food,
-            selectedUnit: food.availableUnits.first,
-            quantity: food.availableUnits.first.gramsPerUnit == 1 ? 100.0 : 1.0,
-          ),
+          _initialState(food, initialGrams: initialGrams),
         );
+
+  static GramCalculatorState _initialState(
+    FoodItemEntity food, {
+    double? initialGrams,
+  }) {
+    if (initialGrams != null && initialGrams > 0) {
+      final gramUnit = food.availableUnits.firstWhere(
+        (u) => u.gramsPerUnit == 1,
+        orElse: () => const PortionUnit(labelAr: 'بالجرام', gramsPerUnit: 1),
+      );
+      return GramCalculatorState(
+        food: food,
+        selectedUnit: gramUnit,
+        quantity: initialGrams.clamp(1.0, 5000.0),
+      );
+    }
+    return GramCalculatorState(
+      food: food,
+      selectedUnit: food.availableUnits.first,
+      quantity: food.availableUnits.first.gramsPerUnit == 1 ? 100.0 : 1.0,
+    );
+  }
 
   void selectUnit(PortionUnit unit) {
     final defaultQty = unit.gramsPerUnit == 1 ? 100.0 : 1.0;

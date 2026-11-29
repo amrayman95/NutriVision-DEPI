@@ -55,6 +55,12 @@ class DailyDiaryScreen extends StatelessWidget {
       ),
       body: BlocBuilder<DailyDiaryCubit, DailyDiaryState>(
         builder: (context, state) {
+          if (state.isLoading) {
+            return const Center(
+              child: CircularProgressIndicator(color: AppColors.primary),
+            );
+          }
+
           final log = state.currentLog;
           final remainingCalories =
               (targetProfile.targetCalories - log.totalCalories).round();
@@ -335,8 +341,7 @@ class _MealSlotExpandableCard extends StatelessWidget {
                       color: AppColors.fats,
                     ),
                   ),
-                  onDismissed: (_) =>
-                      context.read<DailyDiaryCubit>().removeItem(item.id),
+                  onDismissed: (_) => _deleteWithUndo(context, item),
                   child: ListTile(
                     dense: true,
                     title: Text(
@@ -350,12 +355,28 @@ class _MealSlotExpandableCard extends StatelessWidget {
                         fontSize: 11,
                       ),
                     ),
-                    trailing: Text(
-                      '${item.calories.round()} kcal',
-                      style: const TextStyle(
-                        color: AppColors.textPrimary,
-                        fontWeight: FontWeight.w700,
-                      ),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          '${item.calories.round()} kcal',
+                          style: const TextStyle(
+                            color: AppColors.textPrimary,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        IconButton(
+                          key: Key('delete_diary_item_${item.id}'),
+                          tooltip: 'حذف الوجبة',
+                          visualDensity: VisualDensity.compact,
+                          onPressed: () => _deleteWithUndo(context, item),
+                          icon: const Icon(
+                            Icons.delete_outline_rounded,
+                            color: AppColors.fats,
+                            size: 20,
+                          ),
+                        ),
+                      ],
                     ),
                     onTap: () => _showEditWeightDialog(context, item),
                   ),
@@ -364,6 +385,27 @@ class _MealSlotExpandableCard extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  Future<void> _deleteWithUndo(
+    BuildContext context,
+    LoggedMealItemEntity item,
+  ) async {
+    final cubit = context.read<DailyDiaryCubit>();
+    await cubit.removeItem(item.id);
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text('تم حذف "${item.nameAr}"'),
+          action: SnackBarAction(
+            label: 'تراجع',
+            textColor: AppColors.primary,
+            onPressed: () => cubit.addLoggedItem(item),
+          ),
+        ),
+      );
   }
 
   Future<void> _showEditWeightDialog(

@@ -17,6 +17,10 @@ abstract interface class CloudSyncService {
   Future<List<FoodItemEntity>> fetchCustomMeals(String uid);
   Future<void> saveCustomMeal(String uid, FoodItemEntity meal);
 
+  Future<List<FoodItemEntity>> fetchFavorites(String uid);
+  Future<void> saveFavorite(String uid, FoodItemEntity food);
+  Future<void> deleteFavorite(String uid, String foodId);
+
   Future<List<WeightEntryEntity>> fetchWeightEntries(String uid);
   Future<void> saveWeightEntry(String uid, WeightEntryEntity entry);
 }
@@ -108,6 +112,34 @@ class FirestoreCloudSyncService implements CloudSyncService {
   }
 
   @override
+  Future<List<FoodItemEntity>> fetchFavorites(String uid) async {
+    try {
+      final snapshot = await _userDoc(uid).collection('favorites').get();
+      return snapshot.docs
+          .map((doc) => FoodItemEntity.fromJson(doc.data()))
+          .toList(growable: false);
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  @override
+  Future<void> saveFavorite(String uid, FoodItemEntity food) async {
+    await _userDoc(uid).collection('favorites').doc(food.id).set(
+      {
+        ...food.toJson(),
+        'updatedAt': FieldValue.serverTimestamp(),
+      },
+      SetOptions(merge: true),
+    );
+  }
+
+  @override
+  Future<void> deleteFavorite(String uid, String foodId) async {
+    await _userDoc(uid).collection('favorites').doc(foodId).delete();
+  }
+
+  @override
   Future<List<WeightEntryEntity>> fetchWeightEntries(String uid) async {
     try {
       final snapshot = await _userDoc(uid).collection('weight_entries').get();
@@ -145,6 +177,9 @@ class NoOpCloudSyncService implements CloudSyncService {
   Future<List<FoodItemEntity>> fetchCustomMeals(String uid) async => const [];
 
   @override
+  Future<List<FoodItemEntity>> fetchFavorites(String uid) async => const [];
+
+  @override
   Future<UserProfileEntity?> fetchUserProfile(String uid) async => null;
 
   @override
@@ -153,6 +188,12 @@ class NoOpCloudSyncService implements CloudSyncService {
 
   @override
   Future<void> saveCustomMeal(String uid, FoodItemEntity meal) async {}
+
+  @override
+  Future<void> deleteFavorite(String uid, String foodId) async {}
+
+  @override
+  Future<void> saveFavorite(String uid, FoodItemEntity food) async {}
 
   @override
   Future<void> saveDailyLog(String uid, DailyLogEntity log) async {}
