@@ -106,5 +106,16 @@ void main() {
     await tester.tap(find.text('تراجع'));
     await tester.pumpAndSettle();
     expect(find.text('فول مدمس بالزيت الحار'), findsOneWidget);
+
+    // Clear entire breakfast slot from header delete button + undo
+    final clearSlotBtn = find.byKey(const Key('clear_slot_breakfast'));
+    expect(clearSlotBtn, findsOneWidget);
+    await tester.tap(clearSlotBtn);
+    await tester.pumpAndSettle();
+    expect(find.text('فول مدمس بالزيت الحار'), findsNothing);
+
+    await tester.tap(find.text('تراجع'));
+    await tester.pumpAndSettle();
+    expect(find.text('فول مدمس بالزيت الحار'), findsOneWidget);
   });
 }

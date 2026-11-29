@@ -158,6 +158,24 @@ class DailyDiaryCubit extends Cubit<DailyDiaryState> {
     await _persistUpdatedLog(updatedLog);
   }
 
+  Future<void> addLoggedItems(List<LoggedMealItemEntity> items) async {
+    if (items.isEmpty) return;
+    final updatedLog = state.currentLog.copyWith(
+      items: [...state.currentLog.items, ...items],
+      isPendingSync: true,
+    );
+    await _persistUpdatedLog(updatedLog);
+  }
+
+  Future<void> clearSlot(MealSlot slot) async {
+    final updatedItems = state.currentLog.items
+        .where((item) => item.slot != slot)
+        .toList(growable: false);
+    await _persistUpdatedLog(
+      state.currentLog.copyWith(items: updatedItems, isPendingSync: true),
+    );
+  }
+
   Future<void> updateItemWeight(String itemId, double newGrams) async {
     final updatedItems = state.currentLog.items.map((item) {
       if (item.id == itemId) return item.copyWithWeight(newGrams);

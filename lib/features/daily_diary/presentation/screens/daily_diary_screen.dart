@@ -198,7 +198,7 @@ class _HorizontalCalendarStrip extends StatelessWidget {
     final today = DateTime(now.year, now.month, now.day);
     final days = List.generate(
       7,
-      (i) => today.subtract(Duration(days: 6 - i)),
+      (i) => today.subtract(Duration(days: i)),
     );
 
     return SizedBox(
@@ -285,6 +285,7 @@ class _MealSlotExpandableCard extends StatelessWidget {
       child: Theme(
         data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
         child: ExpansionTile(
+          key: ValueKey('${slot.name}_${items.isNotEmpty}'),
           initiallyExpanded: items.isNotEmpty,
           title: Row(
             children: [
@@ -307,8 +308,21 @@ class _MealSlotExpandableCard extends StatelessWidget {
                   fontSize: 13,
                 ),
               ),
-              const SizedBox(width: 6),
+              const SizedBox(width: 4),
+              if (items.isNotEmpty)
+                IconButton(
+                  key: Key('clear_slot_${slot.name}'),
+                  visualDensity: VisualDensity.compact,
+                  onPressed: () => _clearSlotWithUndo(context),
+                  tooltip: 'حذف أصناف ${slot.labelAr}',
+                  icon: const Icon(
+                    Icons.delete_outline_rounded,
+                    color: AppColors.fats,
+                    size: 20,
+                  ),
+                ),
               IconButton(
+                visualDensity: VisualDensity.compact,
                 onPressed: onAddTap,
                 tooltip: 'إضافة صنف',
                 icon: const Icon(
@@ -385,6 +399,25 @@ class _MealSlotExpandableCard extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  Future<void> _clearSlotWithUndo(BuildContext context) async {
+    final removedItems = List<LoggedMealItemEntity>.from(items);
+    final cubit = context.read<DailyDiaryCubit>();
+    await cubit.clearSlot(slot);
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text('تم مسح وجبة ${slot.labelAr}'),
+          action: SnackBarAction(
+            label: 'تراجع',
+            textColor: AppColors.primary,
+            onPressed: () => cubit.addLoggedItems(removedItems),
+          ),
+        ),
+      );
   }
 
   Future<void> _deleteWithUndo(
