@@ -28,7 +28,7 @@ class DailyDiaryRepository {
   final String? Function()? _uidProvider;
 
   static const String _logsMapKey = 'daily_logs_v1';
-  static const String _seededKey = 'daily_logs_seeded_v1';
+  static const String _seedCleanupKey = 'daily_logs_seed_cleanup_v2';
 
   static String formatDateKey(DateTime date) {
     final y = date.year.toString().padLeft(4, '0');
@@ -38,9 +38,33 @@ class DailyDiaryRepository {
   }
 
   Future<Map<String, DailyLogEntity>> loadAllLogs({
-    bool seedIfEmpty = true,
+    bool seedIfEmpty = false,
   }) async {
     var localLogs = _readLocalLogs();
+
+    // One-time cleanup removing legacy demo/seeded meals from earlier builds
+    // while keeping every genuine user-logged meal intact.
+    if (_storage.getString(_seedCleanupKey) != 'true') {
+      final cleaned = <String, DailyLogEntity>{};
+      var changed = false;
+      for (final entry in localLogs.entries) {
+        final realItems = entry.value.items
+            .where((item) => !item.id.startsWith('seed_'))
+            .toList(growable: false);
+        final removedSeed = realItems.length != entry.value.items.length;
+        if (removedSeed) {
+          changed = true;
+        }
+        if (realItems.isNotEmpty || (!removedSeed && entry.value.waterMl > 0)) {
+          cleaned[entry.key] = entry.value.copyWith(items: realItems);
+        }
+      }
+      if (changed) {
+        localLogs = cleaned;
+        await _saveAll(localLogs);
+      }
+      await _storage.setString(_seedCleanupKey, 'true');
+    }
 
     // Merge remote Firestore logs if user is authenticated.
     final uid = _uidProvider?.call();
@@ -55,18 +79,7 @@ class DailyDiaryRepository {
       }
     }
 
-    if (localLogs.isNotEmpty) {
-      return localLogs;
-    }
-
-    if (seedIfEmpty && _storage.getString(_seededKey) != 'true') {
-      final seeded = _createSeedLogs(DateTime.now());
-      await _saveAll(seeded);
-      await _storage.setString(_seededKey, 'true');
-      return seeded;
-    }
-
-    return {};
+    return localLogs;
   }
 
   Map<String, DailyLogEntity> _readLocalLogs() {
@@ -141,108 +154,5 @@ class DailyDiaryRepository {
       logs.map((k, v) => MapEntry(k, v.toJson())),
     );
     await _storage.setString(_logsMapKey, encoded);
-  }
-
-  Map<String, DailyLogEntity> _createSeedLogs(DateTime now) {
-    final today = DateTime(now.year, now.month, now.day);
-    final result = <String, DailyLogEntity>{};
-
-    const pastConfigs = [
-      (daysAgo: 6, calFactor: 0.92, water: 2500),
-      (daysAgo: 5, calFactor: 1.03, water: 2750),
-      (daysAgo: 4, calFactor: 0.95, water: 3000),
-      (daysAgo: 3, calFactor: 0.88, water: 2250),
-      (daysAgo: 2, calFactor: 1.01, water: 3000),
-      (daysAgo: 1, calFactor: 0.97, water: 2750),
-    ];
-
-    for (final cfg in pastConfigs) {
-      final date = today.subtract(Duration(days: cfg.daysAgo));
-      final key = formatDateKey(date);
-      result[key] = DailyLogEntity(
-        dateKey: key,
-        waterMl: cfg.water,
-        isPendingSync: false,
-        items: [
-          LoggedMealItemEntity(
-            id: 'seed_${key}_1',
-            nameAr: 'شوفان باللبن والموز',
-            slot: MealSlot.breakfast,
-            weightGrams: 260 * cfg.calFactor,
-            caloriesPer100g: 210,
-            proteinPer100g: 9.5,
-            carbsPer100g: 34.0,
-            fatsPer100g: 4.5,
-            loggedAt: date.add(const Duration(hours: 9)),
-          ),
-          LoggedMealItemEntity(
-            id: 'seed_${key}_2',
-            nameAr: 'صدور دجاج مشوية مع أرز بسمتي',
-            slot: MealSlot.lunch,
-            weightGrams: 420 * cfg.calFactor,
-            caloriesPer100g: 155,
-            proteinPer100g: 18.0,
-            carbsPer100g: 16.0,
-            fatsPer100g: 2.2,
-            loggedAt: date.add(const Duration(hours: 15)),
-          ),
-          LoggedMealItemEntity(
-            id: 'seed_${key}_3',
-            nameAr: 'فول مدمس مع رغيف طابونة',
-            slot: MealSlot.dinner,
-            weightGrams: 260 * cfg.calFactor,
-            caloriesPer100g: 185,
-            proteinPer100g: 8.2,
-            carbsPer100g: 27.0,
-            fatsPer100g: 3.4,
-            loggedAt: date.add(const Duration(hours: 21)),
-          ),
-        ],
-      );
-    }
-
-    final todayKey = formatDateKey(today);
-    result[todayKey] = DailyLogEntity(
-      dateKey: todayKey,
-      waterMl: 1250,
-      isPendingSync: false,
-      items: [
-        LoggedMealItemEntity(
-          id: 'seed_${todayKey}_b1',
-          nameAr: 'فول مدمس بالزيت الحار',
-          slot: MealSlot.breakfast,
-          weightGrams: 180,
-          caloriesPer100g: 138,
-          proteinPer100g: 7.6,
-          carbsPer100g: 17.5,
-          fatsPer100g: 4.2,
-          loggedAt: today.add(const Duration(hours: 9)),
-        ),
-        LoggedMealItemEntity(
-          id: 'seed_${todayKey}_b2',
-          nameAr: 'رغيف عيش طابونة',
-          slot: MealSlot.breakfast,
-          weightGrams: 60,
-          caloriesPer100g: 270,
-          proteinPer100g: 9.0,
-          carbsPer100g: 55.0,
-          fatsPer100g: 1.5,
-          loggedAt: today.add(const Duration(hours: 9)),
-        ),
-        LoggedMealItemEntity(
-          id: 'seed_${todayKey}_b3',
-          nameAr: 'بيض مسلوق',
-          slot: MealSlot.breakfast,
-          weightGrams: 100,
-          caloriesPer100g: 155,
-          proteinPer100g: 12.6,
-          carbsPer100g: 1.1,
-          fatsPer100g: 10.6,
-          loggedAt: today.add(const Duration(hours: 9)),
-        ),
-      ],
-    );
-
-    return result;
   }
 }

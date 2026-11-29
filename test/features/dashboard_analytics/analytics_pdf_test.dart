@@ -17,10 +17,7 @@ void main() {
       final analyticsCubit = AnalyticsCubit(storage: storage);
       analyticsCubit.updateFromLogs(logs);
       expect(analyticsCubit.state.weeklyLogs, hasLength(7));
-
-      final initialWeights = analyticsCubit.state.weightHistory.length;
-      await analyticsCubit.logWeight(76.2);
-      expect(analyticsCubit.state.weightHistory, hasLength(initialWeights + 1));
+      expect(analyticsCubit.state.weightHistory, isEmpty);
 
       final profile = const CalculateTdeeUseCase()(
         name: 'مروان',
@@ -33,6 +30,17 @@ void main() {
         activityLevel: ActivityLevel.active,
         goal: FitnessGoal.bulking,
       );
+
+      final emptyPdf = await const WeeklyPdfReportService().buildReportBytes(
+        profile: profile,
+        weeklyLogs: analyticsCubit.state.weeklyLogs,
+        weightHistory: analyticsCubit.state.weightHistory,
+      );
+      expect(String.fromCharCodes(emptyPdf.take(4)), '%PDF');
+
+      await analyticsCubit.logWeight(76.2);
+      expect(analyticsCubit.state.weightHistory, hasLength(1));
+      expect(analyticsCubit.state.weightHistory.first.weightKg, 76.2);
 
       final pdfBytes = await const WeeklyPdfReportService().buildReportBytes(
         profile: profile,

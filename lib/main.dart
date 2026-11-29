@@ -7,6 +7,7 @@ import 'core/di/app_injection.dart';
 import 'core/services/firebase_auth_service.dart';
 import 'core/services/firestore_sync_service.dart';
 import 'core/services/local_storage_service.dart';
+import 'core/theme/app_colors.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/theme_cubit.dart';
 import 'features/ai_scanner/data/datasources/firebase_ai_vision_remote_datasource.dart';
@@ -115,6 +116,14 @@ class _AppEntryGateState extends State<_AppEntryGate> {
 
     return BlocBuilder<AuthCubit, AuthState>(
       builder: (context, state) {
+        if (state is AuthInitial) {
+          return Scaffold(
+            backgroundColor: context.bgColor,
+            body: const Center(
+              child: CircularProgressIndicator(color: AppColors.primary),
+            ),
+          );
+        }
         if (state is AuthAuthenticated) {
           if (!state.profile.onboardingCompleted) {
             return OnboardingStepperScreen(

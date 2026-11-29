@@ -1,10 +1,8 @@
 import 'dart:async';
-import 'dart:typed_data';
 
 import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:image/image.dart' as img;
 import 'package:image_picker/image_picker.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
@@ -226,14 +224,6 @@ class _AiScannerScreenState extends State<AiScannerScreen>
     }
   }
 
-  Future<void> _runQuickSampleAnalysis() async {
-    // Creates a compact valid JPEG buffer so compression + AI pipeline runs end-to-end.
-    final sample = img.Image(width: 120, height: 120);
-    img.fill(sample, color: img.ColorRgb8(16, 185, 129));
-    final bytes = Uint8List.fromList(img.encodeJpg(sample, quality: 80));
-    await context.read<AiScannerCubit>().analyzeMealBytes(bytes);
-  }
-
   Future<void> _showManualBarcodeDialog() async {
     final controller = TextEditingController();
     final barcode = await showDialog<String>(
@@ -428,7 +418,6 @@ class _AiScannerScreenState extends State<AiScannerScreen>
         mode: mode,
         onPickGallery: _pickFromGallery,
         onManualBarcode: _showManualBarcodeDialog,
-        onRunDemo: _runQuickSampleAnalysis,
       );
     }
 
@@ -453,7 +442,6 @@ class _AiScannerScreenState extends State<AiScannerScreen>
             mode: mode,
             onPickGallery: _pickFromGallery,
             onManualBarcode: _showManualBarcodeDialog,
-            onRunDemo: _runQuickSampleAnalysis,
           );
         },
       );
@@ -550,9 +538,19 @@ class _AiScannerScreenState extends State<AiScannerScreen>
               ),
             ),
           _CircularIconAction(
-            icon: Icons.auto_awesome_rounded,
-            tooltip: 'معاينة سريعة',
-            onTap: isBusy || isBarcode ? null : _runQuickSampleAnalysis,
+            icon: isBarcode
+                ? Icons.auto_awesome_rounded
+                : Icons.qr_code_scanner_rounded,
+            tooltip: isBarcode ? 'التبديل لتصوير الوجبة' : 'التبديل لمسح الباركود',
+            onTap: isBusy
+                ? null
+                : () {
+                    final next = isBarcode
+                        ? ScannerMode.aiMealVision
+                        : ScannerMode.barcodeScanner;
+                    context.read<AiScannerCubit>().switchMode(next);
+                    _initForMode(next);
+                  },
           ),
         ],
       ),
@@ -611,13 +609,11 @@ class _CameraUnavailableFallback extends StatelessWidget {
     required this.mode,
     required this.onPickGallery,
     required this.onManualBarcode,
-    required this.onRunDemo,
   });
 
   final ScannerMode mode;
   final VoidCallback onPickGallery;
   final VoidCallback onManualBarcode;
-  final VoidCallback onRunDemo;
 
   @override
   Widget build(BuildContext context) {
@@ -648,7 +644,7 @@ class _CameraUnavailableFallback extends StatelessWidget {
           Text(
             mode == ScannerMode.barcodeScanner
                 ? 'استخدم زر إدخال الباركود يدوياً بالأسفل للبحث في OpenFoodFacts'
-                : 'اختر صورة من المعرض أو جرّب التحليل السريع بالأسفل',
+                : 'اختر صورة وجبة من المعرض لتحليلها بالذكاء الاصطناعي',
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
                   color: context.textSecondaryColor,
@@ -670,18 +666,6 @@ class _CameraUnavailableFallback extends StatelessWidget {
                   : 'اختيار صورة من المعرض',
             ),
           ),
-          if (mode == ScannerMode.aiMealVision) ...[
-            const SizedBox(height: 8),
-            TextButton.icon(
-              onPressed: onRunDemo,
-              icon: const Icon(Icons.auto_awesome_rounded,
-                  color: AppColors.primary),
-              label: const Text(
-                'تشغيل تحليل تجريبي',
-                style: TextStyle(color: AppColors.primary),
-              ),
-            ),
-          ],
         ],
       ),
     );

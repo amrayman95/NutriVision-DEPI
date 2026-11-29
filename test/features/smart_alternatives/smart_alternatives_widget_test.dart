@@ -8,6 +8,7 @@ import 'package:nutrivision/core/services/firestore_sync_service.dart';
 import 'package:nutrivision/core/services/local_storage_service.dart';
 import 'package:nutrivision/core/theme/app_theme.dart';
 import 'package:nutrivision/features/daily_diary/data/repositories/daily_diary_repository.dart';
+import 'package:nutrivision/features/daily_diary/domain/entities/daily_log_entity.dart';
 import 'package:nutrivision/features/daily_diary/presentation/screens/daily_diary_screen.dart';
 import 'package:nutrivision/features/smart_alternatives/presentation/screens/smart_alternatives_screen.dart';
 
@@ -87,6 +88,26 @@ void main() {
 
     final storage = InMemoryLocalStorageService();
     final todayKey = DailyDiaryRepository.formatDateKey(DateTime.now());
+    final itemId = 'meal_${todayKey}_b1';
+    await DailyDiaryRepository(storage).saveLog(
+      DailyLogEntity(
+        dateKey: todayKey,
+        waterMl: 500,
+        items: [
+          LoggedMealItemEntity(
+            id: itemId,
+            nameAr: 'فول مدمس بالزيت الحار',
+            slot: MealSlot.breakfast,
+            weightGrams: 180,
+            caloriesPer100g: 138,
+            proteinPer100g: 7.6,
+            carbsPer100g: 17.5,
+            fatsPer100g: 4.2,
+            loggedAt: DateTime.now(),
+          ),
+        ],
+      ),
+    );
 
     await tester.pumpWidget(
       _wrapTestPage(const DailyDiaryScreen(), storage),
@@ -94,7 +115,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('فول مدمس بالزيت الحار'), findsOneWidget);
-    final deleteBtn = find.byKey(Key('delete_diary_item_seed_${todayKey}_b1'));
+    final deleteBtn = find.byKey(Key('delete_diary_item_$itemId'));
     expect(deleteBtn, findsOneWidget);
 
     await tester.tap(deleteBtn);

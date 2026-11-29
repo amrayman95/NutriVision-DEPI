@@ -9,7 +9,7 @@ class AppConfig {
     this.openFoodFactsBaseUrl = 'https://world.openfoodfacts.org',
     this.maxImageDimension = 1024,
     this.jpegQuality = 75,
-    this.allowDemoFallback = true,
+    this.allowDemoFallback = false,
   });
 
   final String geminiApiKey;

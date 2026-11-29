@@ -105,5 +105,28 @@ void main() {
         verify(() => mockGateway.signOut()).called(1);
       },
     );
+
+    blocTest<AuthCubit, AuthState>(
+      'checkSession emits cached AuthAuthenticated immediately without flashing LoginScreen',
+      build: () {
+        when(() => mockGateway.currentUser).thenReturn(
+          const AuthSessionUser(
+            uid: 'uid_cached',
+            email: 'amr@nutrivision.app',
+            displayName: 'Amr',
+          ),
+        );
+        when(() => mockCloudSync.fetchUserProfile('uid_cached'))
+            .thenAnswer((_) async => sampleProfile);
+        return AuthCubit(repository: repository, authGateway: mockGateway);
+      },
+      setUp: () async {
+        await repository.saveProfile(sampleProfile, uid: 'uid_cached');
+      },
+      act: (cubit) => cubit.checkSession(),
+      expect: () => [
+        AuthAuthenticated(sampleProfile, uid: 'uid_cached'),
+      ],
+    );
   });
 }

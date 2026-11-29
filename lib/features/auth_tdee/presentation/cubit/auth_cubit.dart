@@ -63,15 +63,28 @@ class AuthCubit extends Cubit<AuthState> {
   Future<void> checkSession() async {
     final firebaseUser = _authGateway.currentUser;
     if (firebaseUser != null) {
+      await _repository.setSession(loggedIn: true, uid: firebaseUser.uid);
+
+      // Emit cached local profile immediately so Splash never flashes LoginScreen
+      // while Firestore refreshes in the background.
+      final cached = _repository.getSavedProfile();
+      if (cached != null && !isClosed) {
+        emit(AuthAuthenticated(cached, uid: firebaseUser.uid));
+      }
+
       final remote = await _repository.fetchRemoteProfile(firebaseUser.uid);
-      final profile = remote ??
-          _repository.getSavedProfile() ??
+      final resolved = remote ??
+          cached ??
           _repository.createDefaultProfile(
             name: firebaseUser.displayName,
             email: firebaseUser.email,
           );
-      await _repository.setSession(loggedIn: true, uid: firebaseUser.uid);
-      if (!isClosed) emit(AuthAuthenticated(profile, uid: firebaseUser.uid));
+      if (remote != null) {
+        await _repository.saveProfile(remote, uid: firebaseUser.uid);
+      }
+      if (!isClosed && (cached == null || resolved != cached)) {
+        emit(AuthAuthenticated(resolved, uid: firebaseUser.uid));
+      }
       return;
     }
 

@@ -28,6 +28,14 @@ class HomeDashboardScreen extends StatelessWidget {
     }
   }
 
+  String _streakLabel(int days) {
+    if (days <= 0) return 'ابدأ التزامك اليوم';
+    if (days == 1) return 'يوم واحد التزام';
+    if (days == 2) return 'يومان التزام';
+    if (days <= 10) return '$days أيام التزام';
+    return '$days يوم التزام';
+  }
+
   @override
   Widget build(BuildContext context) {
     final themeCubit = _readThemeCubitOrNull(context);
@@ -131,7 +139,7 @@ class HomeDashboardScreen extends StatelessWidget {
                         ),
                         const SizedBox(width: 4),
                         Text(
-                          '${state.streakDays} أيام التزام',
+                          _streakLabel(state.streakDays),
                           style: const TextStyle(
                             color: AppColors.primary,
                             fontWeight: FontWeight.w800,

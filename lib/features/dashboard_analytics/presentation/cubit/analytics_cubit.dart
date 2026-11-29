@@ -68,7 +68,7 @@ class AnalyticsCubit extends Cubit<AnalyticsState> {
   }) : super(
           AnalyticsState(
             weeklyLogs: const [],
-            weightHistory: _loadOrSeedWeights(_storage),
+            weightHistory: _loadRealWeights(_storage),
           ),
         );
 
@@ -78,57 +78,69 @@ class AnalyticsCubit extends Cubit<AnalyticsState> {
   final WeeklyPdfReportService _pdfService;
 
   static const String _weightsKey = 'weight_history_v1';
+  static const String _weightsCleanupKey = 'weight_history_seed_cleanup_v2';
+  static const Set<String> _legacySeedWeightIds = {
+    'w1',
+    'w2',
+    'w3',
+    'w4',
+    'w5',
+    'w6',
+  };
 
-  static List<WeightEntryEntity> _loadOrSeedWeights(
+  static List<WeightEntryEntity> _loadRealWeights(
     LocalStorageService storage,
   ) {
     final raw = storage.getString(_weightsKey);
-    if (raw != null && raw.isNotEmpty) {
-      try {
-        final list = jsonDecode(raw) as List<dynamic>;
-        return list
-            .map(
-              (e) => WeightEntryEntity.fromJson(
-                Map<String, dynamic>.from(e as Map),
-              ),
-            )
-            .toList(growable: false);
-      } catch (_) {}
+    if (raw == null || raw.isEmpty) return const [];
+    try {
+      final list = jsonDecode(raw) as List<dynamic>;
+      final parsed = list
+          .map(
+            (e) => WeightEntryEntity.fromJson(
+              Map<String, dynamic>.from(e as Map),
+            ),
+          )
+          .where((e) => !_legacySeedWeightIds.contains(e.id))
+          .toList()
+        ..sort((a, b) => a.date.compareTo(b.date));
+      return List.unmodifiable(parsed);
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  Future<void> loadWeightHistory() async {
+    var current = List<WeightEntryEntity>.from(_loadRealWeights(_storage));
+    if (_storage.getString(_weightsCleanupKey) != 'true') {
+      await _storage.setString(
+        _weightsKey,
+        jsonEncode(current.map((e) => e.toJson()).toList()),
+      );
+      await _storage.setString(_weightsCleanupKey, 'true');
     }
 
-    final now = DateTime.now();
-    return [
-      WeightEntryEntity(
-        id: 'w1',
-        date: now.subtract(const Duration(days: 35)),
-        weightKg: 72.0,
-      ),
-      WeightEntryEntity(
-        id: 'w2',
-        date: now.subtract(const Duration(days: 28)),
-        weightKg: 72.6,
-      ),
-      WeightEntryEntity(
-        id: 'w3',
-        date: now.subtract(const Duration(days: 21)),
-        weightKg: 73.3,
-      ),
-      WeightEntryEntity(
-        id: 'w4',
-        date: now.subtract(const Duration(days: 14)),
-        weightKg: 74.0,
-      ),
-      WeightEntryEntity(
-        id: 'w5',
-        date: now.subtract(const Duration(days: 7)),
-        weightKg: 74.6,
-      ),
-      WeightEntryEntity(
-        id: 'w6',
-        date: now,
-        weightKg: 75.0,
-      ),
-    ];
+    final uid = _uidProvider?.call();
+    if (uid != null && uid.isNotEmpty) {
+      final remote = await _cloudSync.fetchWeightEntries(uid);
+      if (remote.isNotEmpty) {
+        final merged = <String, WeightEntryEntity>{
+          for (final w in current) w.id: w,
+          for (final w in remote)
+            if (!_legacySeedWeightIds.contains(w.id)) w.id: w,
+        };
+        current = merged.values.toList()
+          ..sort((a, b) => a.date.compareTo(b.date));
+        await _storage.setString(
+          _weightsKey,
+          jsonEncode(current.map((e) => e.toJson()).toList()),
+        );
+      }
+    }
+
+    if (!isClosed) {
+      emit(state.copyWith(weightHistory: List.unmodifiable(current)));
+    }
   }
 
   void updateFromLogs(Map<String, DailyLogEntity> allLogs) {

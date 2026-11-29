@@ -85,14 +85,18 @@ class WeeklyPdfReportService {
           pw.SizedBox(height: 6),
           pw.TableHelper.fromTextArray(
             headers: const ['Date', 'Weight (kg)'],
-            data: weightHistory
-                .map(
-                  (w) => [
-                    w.date.toIso8601String().split('T').first,
-                    w.weightKg.toStringAsFixed(1),
-                  ],
-                )
-                .toList(),
+            data: weightHistory.isEmpty
+                ? const [
+                    ['-', 'No weight logged yet'],
+                  ]
+                : weightHistory
+                    .map(
+                      (w) => [
+                        w.date.toIso8601String().split('T').first,
+                        w.weightKg.toStringAsFixed(1),
+                      ],
+                    )
+                    .toList(),
           ),
         ],
       ),

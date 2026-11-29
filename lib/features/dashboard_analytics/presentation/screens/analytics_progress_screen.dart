@@ -30,6 +30,9 @@ class AnalyticsProgressScreen extends StatelessWidget {
             ),
           );
 
+          final hasWeeklyCalories =
+              state.weeklyLogs.any((l) => l.totalCalories > 0);
+
           return ListView(
             padding: const EdgeInsets.all(AppDimensions.screenPadding),
             children: [
@@ -60,9 +63,24 @@ class AnalyticsProgressScreen extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 16),
-                    SizedBox(
-                      height: 200,
-                      child: BarChart(
+                    if (!hasWeeklyCalories)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 28),
+                        child: Center(
+                          child: Text(
+                            'لم تسجل وجبات خلال آخر 7 أيام بعد — أضف وجباتك من اليوميات أو الماسح الذكي لتظهر هنا',
+                            textAlign: TextAlign.center,
+                            style: Theme.of(context)
+                                .textTheme
+                                .bodySmall
+                                ?.copyWith(color: context.textSecondaryColor),
+                          ),
+                        ),
+                      )
+                    else
+                      SizedBox(
+                        height: 200,
+                        child: BarChart(
                         BarChartData(
                           maxY: maxCal,
                           gridData: FlGridData(
@@ -184,55 +202,95 @@ class AnalyticsProgressScreen extends StatelessWidget {
                       ],
                     ),
                     const SizedBox(height: 12),
-                    SizedBox(
-                      height: 190,
-                      child: LineChart(
-                        LineChartData(
-                          gridData: FlGridData(
-                            show: true,
-                            drawVerticalLine: false,
-                            getDrawingHorizontalLine: (_) => FlLine(
-                              color: context.borderColor,
-                              strokeWidth: 0.7,
-                            ),
+                    if (state.weightHistory.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 28),
+                        child: Center(
+                          child: Text(
+                            'لم يتم تسجيل قياسات وزن بعد — اضغط «تسجيل وزن» لتتبع تطور وزنك الحقيقي',
+                            textAlign: TextAlign.center,
+                            style: Theme.of(context)
+                                .textTheme
+                                .bodySmall
+                                ?.copyWith(color: context.textSecondaryColor),
                           ),
-                          borderData: FlBorderData(show: false),
-                          titlesData: const FlTitlesData(
-                            topTitles: AxisTitles(
-                              sideTitles: SideTitles(showTitles: false),
-                            ),
-                            rightTitles: AxisTitles(
-                              sideTitles: SideTitles(showTitles: false),
-                            ),
-                            bottomTitles: AxisTitles(
-                              sideTitles: SideTitles(showTitles: false),
-                            ),
-                          ),
-                          lineBarsData: [
-                            LineChartBarData(
-                              spots: [
-                                for (var i = 0;
-                                    i < state.weightHistory.length;
-                                    i++)
-                                  FlSpot(
-                                    i.toDouble(),
-                                    state.weightHistory[i].weightKg,
-                                  ),
-                              ],
-                              isCurved: true,
-                              color: AppColors.protein,
-                              barWidth: 3,
-                              dotData: const FlDotData(show: true),
-                              belowBarData: BarAreaData(
-                                show: true,
-                                color:
-                                    AppColors.protein.withValues(alpha: 0.16),
-                              ),
-                            ),
-                          ],
+                        ),
+                      )
+                    else ...[
+                      Text(
+                        'آخر وزن مسجل: ${state.weightHistory.last.weightKg.toStringAsFixed(1)} كجم',
+                        style: TextStyle(
+                          color: context.textSecondaryColor,
+                          fontSize: 12,
                         ),
                       ),
-                    ),
+                      const SizedBox(height: 10),
+                      SizedBox(
+                        height: 190,
+                        child: Builder(
+                          builder: (context) {
+                            final weights = state.weightHistory
+                                .map((w) => w.weightKg)
+                                .toList(growable: false);
+                            final minW = weights.reduce(math.min);
+                            final maxW = weights.reduce(math.max);
+                            return LineChart(
+                              LineChartData(
+                                minX: 0,
+                                maxX: math.max(
+                                  1.0,
+                                  (state.weightHistory.length - 1).toDouble(),
+                                ),
+                                minY: (minW - 2).clamp(20.0, 250.0),
+                                maxY: (maxW + 2).clamp(25.0, 260.0),
+                                gridData: FlGridData(
+                                  show: true,
+                                  drawVerticalLine: false,
+                                  getDrawingHorizontalLine: (_) => FlLine(
+                                    color: context.borderColor,
+                                    strokeWidth: 0.7,
+                                  ),
+                                ),
+                                borderData: FlBorderData(show: false),
+                                titlesData: const FlTitlesData(
+                                  topTitles: AxisTitles(
+                                    sideTitles: SideTitles(showTitles: false),
+                                  ),
+                                  rightTitles: AxisTitles(
+                                    sideTitles: SideTitles(showTitles: false),
+                                  ),
+                                  bottomTitles: AxisTitles(
+                                    sideTitles: SideTitles(showTitles: false),
+                                  ),
+                                ),
+                                lineBarsData: [
+                                  LineChartBarData(
+                                    spots: [
+                                      for (var i = 0;
+                                          i < state.weightHistory.length;
+                                          i++)
+                                        FlSpot(
+                                          i.toDouble(),
+                                          state.weightHistory[i].weightKg,
+                                        ),
+                                    ],
+                                    isCurved: state.weightHistory.length > 2,
+                                    color: AppColors.protein,
+                                    barWidth: 3,
+                                    dotData: const FlDotData(show: true),
+                                    belowBarData: BarAreaData(
+                                      show: true,
+                                      color: AppColors.protein
+                                          .withValues(alpha: 0.16),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),

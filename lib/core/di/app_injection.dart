@@ -107,7 +107,7 @@ class AppProviders extends StatelessWidget {
             storage: storage,
             cloudSync: cloudSync,
             uidProvider: currentUid,
-          ),
+          )..loadWeightHistory(),
         ),
         BlocProvider<DashboardCubit>(
           create: (ctx) => DashboardCubit(
@@ -158,6 +158,7 @@ class _CrossModuleSyncListener extends StatelessWidget {
               ctx.read<TdeeCalculatorCubit>().loadFromProfile(state.profile);
               ctx.read<DailyDiaryCubit>().loadInitial();
               ctx.read<SmartAlternativeCubit>().loadFavorites();
+              ctx.read<AnalyticsCubit>().loadWeightHistory();
               _syncModules(ctx);
             }
           },

@@ -56,6 +56,7 @@ class _MainShellScreenState extends State<MainShellScreen> {
       bottomNavigationBar: NavigationBar(
         selectedIndex: _selectedIndex,
         onDestinationSelected: _selectTab,
+        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
         destinations: const [
           NavigationDestination(
             icon: Icon(Icons.dashboard_outlined),
@@ -70,7 +71,7 @@ class _MainShellScreenState extends State<MainShellScreen> {
           NavigationDestination(
             icon: Icon(Icons.qr_code_scanner_rounded),
             selectedIcon: Icon(Icons.auto_awesome_rounded),
-            label: 'المسح الذكي',
+            label: 'الماسح',
           ),
           NavigationDestination(
             icon: Icon(Icons.search_rounded),
