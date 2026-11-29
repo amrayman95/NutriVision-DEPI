@@ -59,6 +59,35 @@ class EgyptianFoodLocalDataSource {
     }
   }
 
+  /// Clears the in-memory custom meals cache so the next read uses Hive/Cloud.
+  void invalidateCustomMealsCache() {
+    _cachedCustomMeals = null;
+  }
+
+  /// Syncs the authenticated user's custom meals from Cloud Firestore.
+  Future<List<FoodItemEntity>> syncCustomMealsFromCloud() async {
+    invalidateCustomMealsCache();
+    final local = getCustomMeals();
+    final uid = _uidProvider?.call();
+    if (uid != null && uid.isNotEmpty) {
+      final remote = await _cloudSync.fetchCustomMeals(uid);
+      if (remote.isNotEmpty) {
+        final mergedById = <String, FoodItemEntity>{
+          for (final item in local) item.id: item,
+          for (final item in remote) item.id: item,
+        };
+        final merged = List<FoodItemEntity>.unmodifiable(mergedById.values);
+        _cachedCustomMeals = merged;
+        await _storage.setString(
+          _customMealsKey,
+          jsonEncode(merged.map((e) => e.toJson()).toList()),
+        );
+        return merged;
+      }
+    }
+    return local;
+  }
+
   Future<void> saveCustomMeal(FoodItemEntity meal) async {
     final current = getCustomMeals().toList();
     current.insert(0, meal);

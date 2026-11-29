@@ -143,6 +143,10 @@ class AnalyticsCubit extends Cubit<AnalyticsState> {
     }
   }
 
+  void resetForSignedOutUser() {
+    emit(const AnalyticsState(weeklyLogs: [], weightHistory: []));
+  }
+
   void updateFromLogs(Map<String, DailyLogEntity> allLogs) {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);

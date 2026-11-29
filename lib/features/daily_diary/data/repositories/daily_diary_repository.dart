@@ -48,6 +48,12 @@ class DailyDiaryRepository {
     return '$y-$m-$d';
   }
 
+  /// Clears in-memory sync state when signing out or switching accounts.
+  void resetCache() {
+    _lastSyncedUid = null;
+    _lastRemoteSyncAt = null;
+  }
+
   Future<Map<String, DailyLogEntity>> loadAllLogs({
     bool seedIfEmpty = false,
     bool forceRemoteSync = false,
@@ -81,6 +87,12 @@ class DailyDiaryRepository {
     // Merge recent remote Firestore logs only when sync TTL has elapsed or forced.
     final uid = _uidProvider?.call();
     if (uid != null && uid.isNotEmpty) {
+      final accountChanged = _lastSyncedUid != null && _lastSyncedUid != uid;
+      if (accountChanged) {
+        localLogs = {};
+        await _saveAll(localLogs);
+      }
+
       final now = _nowProvider?.call() ?? DateTime.now();
       final shouldSync = forceRemoteSync ||
           _lastSyncedUid != uid ||

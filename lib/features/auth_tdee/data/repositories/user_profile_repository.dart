@@ -92,8 +92,25 @@ class UserProfileRepository {
     }
   }
 
+  static const List<String> _userDataKeys = [
+    _profileKey,
+    'daily_logs_v1',
+    'custom_meals_v1',
+    'favorite_foods_v2',
+    'weight_history_v1',
+  ];
+
+  /// Clears user-scoped cached data (profile, diary logs, custom meals,
+  /// favorites, weights) while preserving device preferences (theme & AI quota).
+  Future<void> clearSessionUserCache() async {
+    for (final key in _userDataKeys) {
+      await _storage.remove(key);
+    }
+  }
+
   Future<void> logout() async {
     await setSession(loggedIn: false);
+    await clearSessionUserCache();
   }
 
   Future<void> deleteCloudUserData({String? uid}) async {
@@ -107,14 +124,10 @@ class UserProfileRepository {
   }
 
   Future<void> clearAllLocalUserData() async {
+    await clearSessionUserCache();
     for (final key in const [
-      _profileKey,
       _loggedInKey,
       _uidKey,
-      'daily_logs_v1',
-      'custom_meals_v1',
-      'favorite_foods_v2',
-      'weight_history_v1',
       'ai_daily_usage_v1',
     ]) {
       await _storage.remove(key);

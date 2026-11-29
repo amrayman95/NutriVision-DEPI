@@ -84,13 +84,31 @@ class DailyDiaryCubit extends Cubit<DailyDiaryState> {
     return DateTime(now.year, now.month, now.day);
   }
 
-  Future<void> loadInitial() async {
-    final all = await _repository.loadAllLogs();
+  Future<void> loadInitial({bool forceRemoteSync = false}) async {
+    final all = await _repository.loadAllLogs(
+      forceRemoteSync: forceRemoteSync,
+    );
+    if (isClosed) return;
     final key = DailyDiaryRepository.formatDateKey(state.selectedDate);
     emit(
       state.copyWith(
         allLogs: all,
         currentLog: all[key] ?? DailyLogEntity.empty(key),
+        isLoading: false,
+      ),
+    );
+  }
+
+  /// Resets in-memory state and repository sync tracking after logout.
+  void resetForSignedOutUser() {
+    _repository.resetCache();
+    final today = _todayDate();
+    final key = DailyDiaryRepository.formatDateKey(today);
+    emit(
+      DailyDiaryState(
+        selectedDate: today,
+        currentLog: DailyLogEntity.empty(key),
+        allLogs: const {},
         isLoading: false,
       ),
     );

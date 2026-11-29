@@ -60,9 +60,19 @@ class AuthCubit extends Cubit<AuthState> {
   final UserProfileRepository _repository;
   final AuthGateway _authGateway;
 
+  Future<void> _wipeCacheIfAccountChanged(String newUid) async {
+    final previousUid = _repository.getSavedUid();
+    if (previousUid != null &&
+        previousUid.isNotEmpty &&
+        previousUid != newUid) {
+      await _repository.clearSessionUserCache();
+    }
+  }
+
   Future<void> checkSession() async {
     final firebaseUser = _authGateway.currentUser;
     if (firebaseUser != null) {
+      await _wipeCacheIfAccountChanged(firebaseUser.uid);
       await _repository.setSession(loggedIn: true, uid: firebaseUser.uid);
 
       // Emit cached local profile immediately so Splash never flashes LoginScreen
@@ -149,6 +159,7 @@ class AuthCubit extends Cubit<AuthState> {
         email.trim(),
         password,
       );
+      await _wipeCacheIfAccountChanged(sessionUser.uid);
       final profile = _repository.createDefaultProfile(
         name: sessionUser.displayName,
         email: sessionUser.email,
@@ -176,6 +187,7 @@ class AuthCubit extends Cubit<AuthState> {
   }
 
   Future<void> _completeSignIn(AuthSessionUser sessionUser) async {
+    await _wipeCacheIfAccountChanged(sessionUser.uid);
     final remote = await _repository.fetchRemoteProfile(sessionUser.uid);
     final local = _repository.getSavedProfile();
     final profile = (remote ??

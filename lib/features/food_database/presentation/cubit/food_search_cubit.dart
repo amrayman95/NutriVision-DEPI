@@ -298,6 +298,26 @@ class FoodSearchCubit extends Cubit<FoodSearchState> {
     );
   }
 
+  Future<void> reloadForCurrentUser() async {
+    await _dataSource.syncCustomMealsFromCloud();
+    if (isClosed) return;
+    _applyFilters(query: state.query, category: state.selectedCategory);
+  }
+
+  void resetForSignedOutUser() {
+    _debounceTimer?.cancel();
+    _searchSeq++;
+    _dataSource.invalidateCustomMealsCache();
+    final all = _dataSource.getAllFoods();
+    emit(
+      FoodSearchState(
+        query: '',
+        selectedCategory: FoodCategory.all,
+        results: all,
+      ),
+    );
+  }
+
   @override
   Future<void> close() {
     _debounceTimer?.cancel();

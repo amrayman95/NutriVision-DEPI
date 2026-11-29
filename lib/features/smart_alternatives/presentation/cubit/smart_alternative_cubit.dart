@@ -43,6 +43,10 @@ class SmartAlternativeCubit extends Cubit<SmartAlternativeState> {
     }
   }
 
+  void resetForSignedOutUser() {
+    emit(SmartAlternativeState(swaps: state.swaps, favorites: const []));
+  }
+
   Future<bool> toggleFavorite(FoodItemEntity food) async {
     final exists = state.isFavorite(food.id);
     if (exists) {

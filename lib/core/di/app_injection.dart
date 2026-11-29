@@ -144,10 +144,26 @@ class _AppProvidersState extends State<AppProviders> {
   }
 }
 
-class _CrossModuleSyncListener extends StatelessWidget {
+class _CrossModuleSyncListener extends StatefulWidget {
   const _CrossModuleSyncListener({required this.child});
 
   final Widget child;
+
+  @override
+  State<_CrossModuleSyncListener> createState() =>
+      _CrossModuleSyncListenerState();
+}
+
+class _CrossModuleSyncListenerState extends State<_CrossModuleSyncListener> {
+  bool _hadAuthenticatedSession = false;
+  String? _activeUid;
+
+  void _resetAllUserCubits(BuildContext ctx) {
+    ctx.read<DailyDiaryCubit>().resetForSignedOutUser();
+    ctx.read<AnalyticsCubit>().resetForSignedOutUser();
+    ctx.read<SmartAlternativeCubit>().resetForSignedOutUser();
+    ctx.read<FoodSearchCubit>().resetForSignedOutUser();
+  }
 
   void _syncModules(BuildContext context) {
     final profile = context.read<TdeeCalculatorCubit>().state.profile;
@@ -176,11 +192,30 @@ class _CrossModuleSyncListener extends StatelessWidget {
       listeners: [
         BlocListener<AuthCubit, AuthState>(
           listener: (ctx, state) {
+            if (state is AuthUnauthenticated) {
+              if (_hadAuthenticatedSession) {
+                _hadAuthenticatedSession = false;
+                _activeUid = null;
+                _resetAllUserCubits(ctx);
+                _syncModules(ctx);
+              }
+              return;
+            }
+
             if (state is AuthAuthenticated) {
+              final isAccountSwitch =
+                  _activeUid != null && _activeUid != state.uid;
+              _hadAuthenticatedSession = true;
+              _activeUid = state.uid;
+              if (isAccountSwitch) {
+                _resetAllUserCubits(ctx);
+              }
+
               ctx.read<TdeeCalculatorCubit>().loadFromProfile(state.profile);
-              ctx.read<DailyDiaryCubit>().loadInitial();
+              ctx.read<DailyDiaryCubit>().loadInitial(forceRemoteSync: true);
               ctx.read<SmartAlternativeCubit>().loadFavorites();
               ctx.read<AnalyticsCubit>().loadWeightHistory();
+              ctx.read<FoodSearchCubit>().reloadForCurrentUser();
               _syncModules(ctx);
             }
           },
@@ -192,7 +227,7 @@ class _CrossModuleSyncListener extends StatelessWidget {
           listener: (ctx, _) => _syncModules(ctx),
         ),
       ],
-      child: child,
+      child: widget.child,
     );
   }
 }
