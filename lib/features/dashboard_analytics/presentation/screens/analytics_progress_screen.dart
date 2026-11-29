@@ -7,6 +7,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_dimensions.dart';
 import '../../../../core/widgets/custom_primary_button.dart';
+import '../../../../core/widgets/single_input_dialog.dart';
 import '../../../auth_tdee/presentation/cubit/tdee_calculator_cubit.dart';
 import '../cubit/analytics_cubit.dart';
 
@@ -322,35 +323,15 @@ class AnalyticsProgressScreen extends StatelessWidget {
   }
 
   Future<void> _showLogWeightDialog(BuildContext context) async {
-    final controller = TextEditingController();
-    final weight = await showDialog<double>(
-      context: context,
-      builder: (dialogCtx) => AlertDialog(
-        backgroundColor: dialogCtx.surfaceColor,
-        title: const Text('تسجيل الوزن الجديد'),
-        content: TextField(
-          controller: controller,
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          decoration: const InputDecoration(
-            hintText: 'مثال: 75.5',
-            suffixText: 'كجم',
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogCtx).pop(),
-            child: const Text('إلغاء'),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.of(dialogCtx)
-                .pop(double.tryParse(controller.text)),
-            style: ElevatedButton.styleFrom(minimumSize: const Size(96, 44)),
-            child: const Text('حفظ'),
-          ),
-        ],
-      ),
+    final raw = await SingleInputDialog.show(
+      context,
+      title: 'تسجيل الوزن الجديد',
+      hintText: 'مثال: 75.5',
+      suffixText: 'كجم',
+      confirmLabel: 'حفظ',
+      keyboardType: const TextInputType.numberWithOptions(decimal: true),
     );
-    controller.dispose();
+    final weight = raw == null ? null : double.tryParse(raw);
     if (weight != null && context.mounted) {
       await context.read<AnalyticsCubit>().logWeight(weight);
     }

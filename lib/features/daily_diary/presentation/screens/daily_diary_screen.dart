@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_dimensions.dart';
 import '../../../../core/widgets/macro_badge.dart';
+import '../../../../core/widgets/single_input_dialog.dart';
 import '../../../auth_tdee/presentation/cubit/tdee_calculator_cubit.dart';
 import '../../../food_database/presentation/screens/food_search_screen.dart';
 import '../../domain/entities/daily_log_entity.dart';
@@ -450,37 +451,15 @@ class _MealSlotExpandableCard extends StatelessWidget {
     BuildContext context,
     LoggedMealItemEntity item,
   ) async {
-    final controller =
-        TextEditingController(text: item.weightGrams.round().toString());
-    final updated = await showDialog<double>(
-      context: context,
-      builder: (dialogCtx) {
-        return AlertDialog(
-          backgroundColor: dialogCtx.surfaceColor,
-          title: Text('تعديل وزن ${item.nameAr}'),
-          content: TextField(
-            controller: controller,
-            keyboardType: TextInputType.number,
-            decoration: const InputDecoration(suffixText: 'جم'),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogCtx).pop(),
-              child: const Text('إلغاء'),
-            ),
-            ElevatedButton(
-              onPressed: () => Navigator.of(dialogCtx)
-                  .pop(double.tryParse(controller.text)),
-              style: ElevatedButton.styleFrom(
-                minimumSize: const Size(100, 44),
-              ),
-              child: const Text('حفظ'),
-            ),
-          ],
-        );
-      },
+    final raw = await SingleInputDialog.show(
+      context,
+      title: 'تعديل وزن ${item.nameAr}',
+      initialValue: item.weightGrams.round().toString(),
+      suffixText: 'جم',
+      confirmLabel: 'حفظ',
+      keyboardType: TextInputType.number,
     );
-    controller.dispose();
+    final updated = raw == null ? null : double.tryParse(raw);
     if (updated != null && context.mounted) {
       await context
           .read<DailyDiaryCubit>()

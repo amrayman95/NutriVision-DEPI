@@ -8,6 +8,7 @@ import 'package:mobile_scanner/mobile_scanner.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_dimensions.dart';
+import '../../../../core/widgets/single_input_dialog.dart';
 import '../../domain/entities/analyzed_meal_entity.dart';
 import '../../domain/entities/scanner_mode.dart';
 import '../cubit/ai_scanner_cubit.dart';
@@ -225,47 +226,14 @@ class _AiScannerScreenState extends State<AiScannerScreen>
   }
 
   Future<void> _showManualBarcodeDialog() async {
-    final controller = TextEditingController();
-    final barcode = await showDialog<String>(
-      context: context,
-      builder: (dialogContext) {
-        return AlertDialog(
-          backgroundColor: dialogContext.surfaceColor,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppDimensions.cardBorderRadius),
-            side: BorderSide(color: dialogContext.borderColor),
-          ),
-          title: const Text('إدخال الباركود يدوياً'),
-          content: TextField(
-            controller: controller,
-            keyboardType: TextInputType.number,
-            autofocus: true,
-            decoration: const InputDecoration(
-              hintText: 'مثال: 3017620422003',
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(),
-              child: Text(
-                'إلغاء',
-                style: TextStyle(color: dialogContext.textSecondaryColor),
-              ),
-            ),
-            ElevatedButton(
-              onPressed: () =>
-                  Navigator.of(dialogContext).pop(controller.text.trim()),
-              style: ElevatedButton.styleFrom(
-                minimumSize: const Size(110, 44),
-                maximumSize: const Size(130, 44),
-              ),
-              child: const Text('بحث'),
-            ),
-          ],
-        );
-      },
+    final barcode = await SingleInputDialog.show(
+      context,
+      title: 'إدخال الباركود يدوياً',
+      hintText: 'مثال: 3017620422003',
+      confirmLabel: 'بحث',
+      keyboardType: TextInputType.number,
+      autofocus: true,
     );
-    controller.dispose();
 
     if (barcode != null && barcode.isNotEmpty && mounted) {
       await context.read<AiScannerCubit>().scanBarcode(barcode);

@@ -6,6 +6,7 @@ import 'package:nutrivision/core/services/local_storage_service.dart';
 import 'package:nutrivision/core/theme/app_colors.dart';
 import 'package:nutrivision/core/theme/app_theme.dart';
 import 'package:nutrivision/core/theme/theme_cubit.dart';
+import 'package:nutrivision/core/widgets/single_input_dialog.dart';
 import 'package:nutrivision/core/widgets/theme_mode_selector.dart';
 import 'package:nutrivision/main.dart';
 
@@ -173,6 +174,54 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text('أهلاً بك في NutriVision'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'SingleInputDialog dismisses on outside barrier tap without _dependents assertion and returns confirmed input',
+      (tester) async {
+        String? captured;
+
+        await tester.pumpWidget(
+          MaterialApp(
+            locale: const Locale('ar'),
+            theme: AppTheme.lightTheme,
+            darkTheme: AppTheme.darkTheme,
+            home: Builder(
+              builder: (ctx) => Scaffold(
+                body: Center(
+                  child: ElevatedButton(
+                    onPressed: () async {
+                      captured = await SingleInputDialog.show(
+                        ctx,
+                        title: 'إدخال الباركود يدوياً',
+                        hintText: 'مثال: 3017620422003',
+                        confirmLabel: 'بحث',
+                        autofocus: true,
+                      );
+                    },
+                    child: const Text('فتح'),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        // Open dialog and tap empty barrier space outside it
+        await tester.tap(find.text('فتح'));
+        await tester.pumpAndSettle();
+        await tester.tapAt(const Offset(10, 10));
+        await tester.pumpAndSettle();
+        expect(captured, isNull);
+
+        // Open dialog again, enter text, and confirm
+        await tester.tap(find.text('فتح'));
+        await tester.pumpAndSettle();
+        await tester.enterText(find.byType(TextField), ' 3017620422003 ');
+        await tester.tap(find.text('بحث'));
+        await tester.pumpAndSettle();
+        expect(captured, '3017620422003');
       },
     );
   });
