@@ -10,22 +10,30 @@ import '../../features/food_database/domain/entities/food_item_entity.dart';
 /// and weight entries.
 abstract interface class CloudSyncService {
   Future<UserProfileEntity?> fetchUserProfile(String uid);
+  Stream<UserProfileEntity?> watchUserProfile(String uid);
   Future<void> saveUserProfile(String uid, UserProfileEntity profile);
 
   Future<Map<String, DailyLogEntity>> fetchDailyLogs(
     String uid, {
     int recentDaysLimit = 30,
   });
+  Stream<Map<String, DailyLogEntity>> watchDailyLogs(
+    String uid, {
+    int recentDaysLimit = 30,
+  });
   Future<void> saveDailyLog(String uid, DailyLogEntity log);
 
   Future<List<FoodItemEntity>> fetchCustomMeals(String uid);
+  Stream<List<FoodItemEntity>> watchCustomMeals(String uid);
   Future<void> saveCustomMeal(String uid, FoodItemEntity meal);
 
   Future<List<FoodItemEntity>> fetchFavorites(String uid);
+  Stream<List<FoodItemEntity>> watchFavorites(String uid);
   Future<void> saveFavorite(String uid, FoodItemEntity food);
   Future<void> deleteFavorite(String uid, String foodId);
 
   Future<List<WeightEntryEntity>> fetchWeightEntries(String uid);
+  Stream<List<WeightEntryEntity>> watchWeightEntries(String uid);
   Future<void> saveWeightEntry(String uid, WeightEntryEntity entry);
 
   Future<void> deleteAllUserData(String uid);
@@ -81,6 +89,20 @@ class FirestoreCloudSyncService implements CloudSyncService {
   }
 
   @override
+  Stream<UserProfileEntity?> watchUserProfile(String uid) {
+    return _userDoc(uid).snapshots().map((snap) {
+      final data = snap.data();
+      if (!snap.exists || data == null) return null;
+      try {
+        return UserProfileEntity.fromJson(data);
+      } catch (e) {
+        debugPrint('[FirestoreSync] watchUserProfile($uid) parse error: $e');
+        return null;
+      }
+    });
+  }
+
+  @override
   Future<void> saveUserProfile(String uid, UserProfileEntity profile) async {
     await _userDoc(uid).set(
       {
@@ -89,6 +111,25 @@ class FirestoreCloudSyncService implements CloudSyncService {
       },
       SetOptions(merge: true),
     );
+  }
+
+  Map<String, DailyLogEntity> _parseDailyLogsSnapshot(
+    QuerySnapshot<Map<String, dynamic>> snapshot,
+  ) {
+    final logs = <String, DailyLogEntity>{};
+    for (final doc in snapshot.docs) {
+      try {
+        final data = doc.data();
+        final parsed = DailyLogEntity.fromJson({
+          ...data,
+          'dateKey': data['dateKey'] ?? doc.id,
+        });
+        logs[parsed.dateKey] = parsed.copyWith(isPendingSync: false);
+      } catch (e) {
+        debugPrint('[FirestoreSync] parseDailyLog(${doc.id}) error: $e');
+      }
+    }
+    return logs;
   }
 
   @override
@@ -103,20 +144,25 @@ class FirestoreCloudSyncService implements CloudSyncService {
           .orderBy(FieldPath.documentId, descending: true)
           .limit(safeLimit);
       final snapshot = await _getQueryServerFirst(query);
-      final logs = <String, DailyLogEntity>{};
-      for (final doc in snapshot.docs) {
-        final data = doc.data();
-        final parsed = DailyLogEntity.fromJson({
-          ...data,
-          'dateKey': data['dateKey'] ?? doc.id,
-        });
-        logs[parsed.dateKey] = parsed.copyWith(isPendingSync: false);
-      }
-      return logs;
+      return _parseDailyLogsSnapshot(snapshot);
     } catch (e) {
       debugPrint('[FirestoreSync] fetchDailyLogs($uid) error: $e');
       return const {};
     }
+  }
+
+  @override
+  Stream<Map<String, DailyLogEntity>> watchDailyLogs(
+    String uid, {
+    int recentDaysLimit = 30,
+  }) {
+    final safeLimit = recentDaysLimit.clamp(1, 365);
+    return _userDoc(uid)
+        .collection('daily_logs')
+        .orderBy(FieldPath.documentId, descending: true)
+        .limit(safeLimit)
+        .snapshots()
+        .map(_parseDailyLogsSnapshot);
   }
 
   @override
@@ -130,18 +176,38 @@ class FirestoreCloudSyncService implements CloudSyncService {
     );
   }
 
+  List<FoodItemEntity> _parseFoodListSnapshot(
+    QuerySnapshot<Map<String, dynamic>> snapshot,
+  ) {
+    final items = <FoodItemEntity>[];
+    for (final doc in snapshot.docs) {
+      try {
+        items.add(FoodItemEntity.fromJson(doc.data()));
+      } catch (e) {
+        debugPrint('[FirestoreSync] parseFood(${doc.id}) error: $e');
+      }
+    }
+    return List<FoodItemEntity>.unmodifiable(items);
+  }
+
   @override
   Future<List<FoodItemEntity>> fetchCustomMeals(String uid) async {
     try {
       final snapshot =
           await _getQueryServerFirst(_userDoc(uid).collection('custom_meals'));
-      return snapshot.docs
-          .map((doc) => FoodItemEntity.fromJson(doc.data()))
-          .toList(growable: false);
+      return _parseFoodListSnapshot(snapshot);
     } catch (e) {
       debugPrint('[FirestoreSync] fetchCustomMeals($uid) error: $e');
       return const [];
     }
+  }
+
+  @override
+  Stream<List<FoodItemEntity>> watchCustomMeals(String uid) {
+    return _userDoc(uid)
+        .collection('custom_meals')
+        .snapshots()
+        .map(_parseFoodListSnapshot);
   }
 
   @override
@@ -160,13 +226,19 @@ class FirestoreCloudSyncService implements CloudSyncService {
     try {
       final snapshot =
           await _getQueryServerFirst(_userDoc(uid).collection('favorites'));
-      return snapshot.docs
-          .map((doc) => FoodItemEntity.fromJson(doc.data()))
-          .toList(growable: false);
+      return _parseFoodListSnapshot(snapshot);
     } catch (e) {
       debugPrint('[FirestoreSync] fetchFavorites($uid) error: $e');
       return const [];
     }
+  }
+
+  @override
+  Stream<List<FoodItemEntity>> watchFavorites(String uid) {
+    return _userDoc(uid)
+        .collection('favorites')
+        .snapshots()
+        .map(_parseFoodListSnapshot);
   }
 
   @override
@@ -185,21 +257,40 @@ class FirestoreCloudSyncService implements CloudSyncService {
     await _userDoc(uid).collection('favorites').doc(foodId).delete();
   }
 
+  List<WeightEntryEntity> _parseWeightSnapshot(
+    QuerySnapshot<Map<String, dynamic>> snapshot,
+  ) {
+    final entries = <WeightEntryEntity>[];
+    for (final doc in snapshot.docs) {
+      try {
+        entries.add(WeightEntryEntity.fromJson(doc.data()));
+      } catch (e) {
+        debugPrint('[FirestoreSync] parseWeight(${doc.id}) error: $e');
+      }
+    }
+    entries.sort((a, b) => a.date.compareTo(b.date));
+    return List<WeightEntryEntity>.unmodifiable(entries);
+  }
+
   @override
   Future<List<WeightEntryEntity>> fetchWeightEntries(String uid) async {
     try {
       final snapshot = await _getQueryServerFirst(
         _userDoc(uid).collection('weight_entries'),
       );
-      final entries = snapshot.docs
-          .map((doc) => WeightEntryEntity.fromJson(doc.data()))
-          .toList();
-      entries.sort((a, b) => a.date.compareTo(b.date));
-      return entries;
+      return _parseWeightSnapshot(snapshot);
     } catch (e) {
       debugPrint('[FirestoreSync] fetchWeightEntries($uid) error: $e');
       return const [];
     }
+  }
+
+  @override
+  Stream<List<WeightEntryEntity>> watchWeightEntries(String uid) {
+    return _userDoc(uid)
+        .collection('weight_entries')
+        .snapshots()
+        .map(_parseWeightSnapshot);
   }
 
   @override
@@ -278,4 +369,27 @@ class NoOpCloudSyncService implements CloudSyncService {
 
   @override
   Future<void> saveWeightEntry(String uid, WeightEntryEntity entry) async {}
+
+  @override
+  Stream<List<FoodItemEntity>> watchCustomMeals(String uid) =>
+      const Stream.empty();
+
+  @override
+  Stream<Map<String, DailyLogEntity>> watchDailyLogs(
+    String uid, {
+    int recentDaysLimit = 30,
+  }) =>
+      const Stream.empty();
+
+  @override
+  Stream<List<FoodItemEntity>> watchFavorites(String uid) =>
+      const Stream.empty();
+
+  @override
+  Stream<UserProfileEntity?> watchUserProfile(String uid) =>
+      const Stream.empty();
+
+  @override
+  Stream<List<WeightEntryEntity>> watchWeightEntries(String uid) =>
+      const Stream.empty();
 }

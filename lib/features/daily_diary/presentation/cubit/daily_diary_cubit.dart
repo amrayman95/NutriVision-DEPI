@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:equatable/equatable.dart';
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../ai_scanner/domain/entities/analyzed_meal_entity.dart';
@@ -78,6 +81,38 @@ class DailyDiaryCubit extends Cubit<DailyDiaryState> {
         );
 
   final DailyDiaryRepository _repository;
+  StreamSubscription<Map<String, DailyLogEntity>>? _logsSub;
+  String? _watchingUid;
+
+  /// Subscribes to live Cloud Firestore diary changes for [uid].
+  void startRealtimeSync(String uid) {
+    if (uid.isEmpty || _watchingUid == uid) return;
+    _logsSub?.cancel();
+    _watchingUid = uid;
+    _logsSub = _repository.watchRemoteLogs(uid).listen(
+      (remoteLogs) async {
+        final merged = await _repository.applyRemoteSnapshot(uid, remoteLogs);
+        if (isClosed) return;
+        final key = DailyDiaryRepository.formatDateKey(state.selectedDate);
+        emit(
+          state.copyWith(
+            allLogs: merged,
+            currentLog: merged[key] ?? DailyLogEntity.empty(key),
+            isLoading: false,
+          ),
+        );
+      },
+      onError: (Object e) {
+        debugPrint('[DailyDiaryCubit] realtime sync error: $e');
+      },
+    );
+  }
+
+  void stopRealtimeSync() {
+    _logsSub?.cancel();
+    _logsSub = null;
+    _watchingUid = null;
+  }
 
   static DateTime _todayDate() {
     final now = DateTime.now();
@@ -101,6 +136,7 @@ class DailyDiaryCubit extends Cubit<DailyDiaryState> {
 
   /// Resets in-memory state and repository sync tracking after logout.
   void resetForSignedOutUser() {
+    stopRealtimeSync();
     _repository.resetCache();
     final today = _todayDate();
     final key = DailyDiaryRepository.formatDateKey(today);
@@ -112,6 +148,12 @@ class DailyDiaryCubit extends Cubit<DailyDiaryState> {
         isLoading: false,
       ),
     );
+  }
+
+  @override
+  Future<void> close() {
+    stopRealtimeSync();
+    return super.close();
   }
 
   Future<void> selectDate(DateTime date) async {

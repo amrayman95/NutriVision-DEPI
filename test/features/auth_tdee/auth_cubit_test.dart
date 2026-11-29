@@ -46,6 +46,8 @@ void main() {
     );
     when(() => mockGateway.waitForCurrentUser())
         .thenAnswer((_) async => mockGateway.currentUser);
+    when(() => mockCloudSync.watchUserProfile(any()))
+        .thenAnswer((_) => const Stream.empty());
     when(() => mockCloudSync.saveUserProfile(any(), any()))
         .thenAnswer((_) async {});
   });

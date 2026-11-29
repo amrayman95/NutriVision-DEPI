@@ -64,6 +64,9 @@ class UserProfileRepository {
     return remote;
   }
 
+  Stream<UserProfileEntity?> watchRemoteProfile(String uid) =>
+      _cloudSync.watchUserProfile(uid);
+
   UserProfileEntity createDefaultProfile({
     String name = 'مستخدم NutriVision',
     String email = 'user@nutrivision.app',

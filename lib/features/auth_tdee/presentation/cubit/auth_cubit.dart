@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:equatable/equatable.dart';
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/services/firebase_auth_service.dart';
@@ -59,6 +62,37 @@ class AuthCubit extends Cubit<AuthState> {
 
   final UserProfileRepository _repository;
   final AuthGateway _authGateway;
+  StreamSubscription<UserProfileEntity?>? _profileSub;
+  String? _watchingUid;
+
+  /// Subscribes to live Cloud Firestore changes on the user's profile doc.
+  void startProfileRealtimeSync(String uid) {
+    if (uid.isEmpty || _watchingUid == uid) return;
+    _profileSub?.cancel();
+    _watchingUid = uid;
+    _profileSub = _repository.watchRemoteProfile(uid).listen(
+      (remote) async {
+        if (remote == null || isClosed) return;
+        await _repository.saveProfileLocally(remote);
+        if (isClosed) return;
+        final current = state;
+        if (current is AuthAuthenticated &&
+            current.uid == uid &&
+            current.profile != remote) {
+          emit(AuthAuthenticated(remote, uid: uid));
+        }
+      },
+      onError: (Object e) {
+        debugPrint('[AuthCubit] profile realtime sync error: $e');
+      },
+    );
+  }
+
+  void stopProfileRealtimeSync() {
+    _profileSub?.cancel();
+    _profileSub = null;
+    _watchingUid = null;
+  }
 
   Future<void> _wipeCacheIfAccountChanged(String newUid) async {
     final previousUid = _repository.getSavedUid();
@@ -234,6 +268,7 @@ class AuthCubit extends Cubit<AuthState> {
   }
 
   Future<void> logout() async {
+    stopProfileRealtimeSync();
     await _authGateway.signOut();
     await _repository.logout();
     if (!isClosed) emit(const AuthUnauthenticated());
@@ -244,6 +279,7 @@ class AuthCubit extends Cubit<AuthState> {
   Future<String?> deleteAccount() async {
     final uid = _authGateway.currentUser?.uid ?? _repository.getSavedUid();
     try {
+      stopProfileRealtimeSync();
       await _repository.deleteCloudUserData(uid: uid);
       await _authGateway.deleteAccount();
       await _repository.clearAllLocalUserData();
@@ -254,5 +290,11 @@ class AuthCubit extends Cubit<AuthState> {
     } catch (_) {
       return 'تعذر حذف الحساب حالياً. حاول مرة أخرى.';
     }
+  }
+
+  @override
+  Future<void> close() {
+    stopProfileRealtimeSync();
+    return super.close();
   }
 }

@@ -116,6 +116,9 @@ class SmartAlternativesLocalDataSource {
     return local;
   }
 
+  Stream<List<FoodItemEntity>> watchFavorites(String uid) =>
+      _cloudSync.watchFavorites(uid);
+
   Future<void> addFavorite(FoodItemEntity food) async {
     final current = getLocalFavorites();
     final updated = [

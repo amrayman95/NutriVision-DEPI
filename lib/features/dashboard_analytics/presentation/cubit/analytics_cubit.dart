@@ -1,6 +1,8 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:equatable/equatable.dart';
+import 'package:flutter/foundation.dart' show debugPrint, listEquals;
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/services/firestore_sync_service.dart';
@@ -76,6 +78,40 @@ class AnalyticsCubit extends Cubit<AnalyticsState> {
   final CloudSyncService _cloudSync;
   final String? Function()? _uidProvider;
   final WeeklyPdfReportService _pdfService;
+  StreamSubscription<List<WeightEntryEntity>>? _weightsSub;
+  String? _watchingUid;
+
+  /// Subscribes to live Cloud Firestore weight history updates for [uid].
+  void startRealtimeSync(String uid) {
+    if (uid.isEmpty || _watchingUid == uid) return;
+    _weightsSub?.cancel();
+    _watchingUid = uid;
+    _weightsSub = _cloudSync.watchWeightEntries(uid).listen(
+      (remote) async {
+        final cleaned = remote
+            .where((w) => !_legacySeedWeightIds.contains(w.id))
+            .toList()
+          ..sort((a, b) => a.date.compareTo(b.date));
+        final next = List<WeightEntryEntity>.unmodifiable(cleaned);
+        await _storage.setString(
+          _weightsKey,
+          jsonEncode(next.map((e) => e.toJson()).toList()),
+        );
+        if (!isClosed && !listEquals(state.weightHistory, next)) {
+          emit(state.copyWith(weightHistory: next));
+        }
+      },
+      onError: (Object e) {
+        debugPrint('[AnalyticsCubit] realtime weight sync error: $e');
+      },
+    );
+  }
+
+  void stopRealtimeSync() {
+    _weightsSub?.cancel();
+    _weightsSub = null;
+    _watchingUid = null;
+  }
 
   static const String _weightsKey = 'weight_history_v1';
   static const String _weightsCleanupKey = 'weight_history_seed_cleanup_v2';
@@ -144,7 +180,14 @@ class AnalyticsCubit extends Cubit<AnalyticsState> {
   }
 
   void resetForSignedOutUser() {
+    stopRealtimeSync();
     emit(const AnalyticsState(weeklyLogs: [], weightHistory: []));
+  }
+
+  @override
+  Future<void> close() {
+    stopRealtimeSync();
+    return super.close();
   }
 
   void updateFromLogs(Map<String, DailyLogEntity> allLogs) {

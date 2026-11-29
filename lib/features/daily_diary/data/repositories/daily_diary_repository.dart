@@ -56,6 +56,40 @@ class DailyDiaryRepository {
     _lastRemoteSyncAt = null;
   }
 
+  Stream<Map<String, DailyLogEntity>> watchRemoteLogs(String uid) =>
+      _cloudSync.watchDailyLogs(uid);
+
+  /// Merges a live remote snapshot into Hive while keeping any local
+  /// unsynced edits (`isPendingSync: true`) intact until uploaded.
+  Future<Map<String, DailyLogEntity>> applyRemoteSnapshot(
+    String uid,
+    Map<String, DailyLogEntity> remoteLogs,
+  ) async {
+    final accountChanged = _lastSyncedUid != null && _lastSyncedUid != uid;
+    final baseLogs =
+        accountChanged ? <String, DailyLogEntity>{} : _readLocalLogs();
+
+    final merged = <String, DailyLogEntity>{};
+    for (final entry in baseLogs.entries) {
+      if (entry.value.isPendingSync || !remoteLogs.containsKey(entry.key)) {
+        merged[entry.key] = entry.value;
+      }
+    }
+    for (final entry in remoteLogs.entries) {
+      final local = baseLogs[entry.key];
+      if (local != null && local.isPendingSync) {
+        merged[entry.key] = local;
+      } else {
+        merged[entry.key] = entry.value;
+      }
+    }
+
+    _lastSyncedUid = uid;
+    _lastRemoteSyncAt = _nowProvider?.call() ?? DateTime.now();
+    await _saveAll(merged);
+    return merged;
+  }
+
   Future<Map<String, DailyLogEntity>> loadAllLogs({
     bool seedIfEmpty = false,
     bool forceRemoteSync = false,

@@ -65,6 +65,29 @@ class _RecordingCloudSync implements CloudSyncService {
 
   @override
   Future<void> deleteAllUserData(String uid) async {}
+
+  @override
+  Stream<List<FoodItemEntity>> watchCustomMeals(String uid) =>
+      const Stream.empty();
+
+  @override
+  Stream<Map<String, DailyLogEntity>> watchDailyLogs(
+    String uid, {
+    int recentDaysLimit = 30,
+  }) =>
+      const Stream.empty();
+
+  @override
+  Stream<List<FoodItemEntity>> watchFavorites(String uid) =>
+      const Stream.empty();
+
+  @override
+  Stream<UserProfileEntity?> watchUserProfile(String uid) =>
+      const Stream.empty();
+
+  @override
+  Stream<List<WeightEntryEntity>> watchWeightEntries(String uid) =>
+      const Stream.empty();
 }
 
 void main() {

@@ -88,6 +88,18 @@ class EgyptianFoodLocalDataSource {
     return local;
   }
 
+  Stream<List<FoodItemEntity>> watchCustomMeals(String uid) =>
+      _cloudSync.watchCustomMeals(uid);
+
+  Future<void> replaceLocalCustomMeals(List<FoodItemEntity> meals) async {
+    final immutable = List<FoodItemEntity>.unmodifiable(meals);
+    _cachedCustomMeals = immutable;
+    await _storage.setString(
+      _customMealsKey,
+      jsonEncode(immutable.map((e) => e.toJson()).toList()),
+    );
+  }
+
   Future<void> saveCustomMeal(FoodItemEntity meal) async {
     final current = getCustomMeals().toList();
     current.insert(0, meal);

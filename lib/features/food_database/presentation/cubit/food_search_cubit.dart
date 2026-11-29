@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:equatable/equatable.dart';
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/errors/exceptions.dart';
@@ -94,7 +95,33 @@ class FoodSearchCubit extends Cubit<FoodSearchState> {
   final Duration _debounceDuration;
   final Map<String, ({String ar, String en})> _normalizedIndex = {};
   Timer? _debounceTimer;
+  StreamSubscription<List<FoodItemEntity>>? _customMealsSub;
+  String? _watchingUid;
   int _searchSeq = 0;
+
+  /// Subscribes to live Cloud Firestore custom meals updates for [uid].
+  void startRealtimeSync(String uid) {
+    if (uid.isEmpty || _watchingUid == uid) return;
+    _customMealsSub?.cancel();
+    _watchingUid = uid;
+    _customMealsSub = _dataSource.watchCustomMeals(uid).listen(
+      (remote) async {
+        await _dataSource.replaceLocalCustomMeals(remote);
+        if (!isClosed) {
+          _applyFilters(query: state.query, category: state.selectedCategory);
+        }
+      },
+      onError: (Object e) {
+        debugPrint('[FoodSearchCubit] realtime sync error: $e');
+      },
+    );
+  }
+
+  void stopRealtimeSync() {
+    _customMealsSub?.cancel();
+    _customMealsSub = null;
+    _watchingUid = null;
+  }
 
   ({String ar, String en}) _indexedTerms(FoodItemEntity food) {
     return _normalizedIndex.putIfAbsent(
@@ -305,6 +332,7 @@ class FoodSearchCubit extends Cubit<FoodSearchState> {
   }
 
   void resetForSignedOutUser() {
+    stopRealtimeSync();
     _debounceTimer?.cancel();
     _searchSeq++;
     _dataSource.invalidateCustomMealsCache();
@@ -320,6 +348,7 @@ class FoodSearchCubit extends Cubit<FoodSearchState> {
 
   @override
   Future<void> close() {
+    stopRealtimeSync();
     _debounceTimer?.cancel();
     return super.close();
   }

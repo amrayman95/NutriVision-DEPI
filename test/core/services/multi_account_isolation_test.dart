@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -13,6 +15,7 @@ import 'package:nutrivision/features/daily_diary/domain/entities/daily_log_entit
 import 'package:nutrivision/features/daily_diary/presentation/cubit/daily_diary_cubit.dart';
 import 'package:nutrivision/features/dashboard_analytics/domain/entities/weight_entry_entity.dart';
 import 'package:nutrivision/features/dashboard_analytics/presentation/cubit/analytics_cubit.dart';
+import 'package:nutrivision/features/dashboard_analytics/presentation/cubit/dashboard_cubit.dart';
 import 'package:nutrivision/features/food_database/data/datasources/egyptian_food_local_datasource.dart';
 import 'package:nutrivision/features/food_database/domain/entities/food_item_entity.dart';
 import 'package:nutrivision/features/food_database/presentation/cubit/food_search_cubit.dart';
@@ -25,12 +28,48 @@ class _InMemoryCloudStore implements CloudSyncService {
   final Map<String, List<FoodItemEntity>> favorites = {};
   final Map<String, List<WeightEntryEntity>> weights = {};
 
+  final _profileControllers =
+      <String, StreamController<UserProfileEntity?>>{};
+  final _logsControllers =
+      <String, StreamController<Map<String, DailyLogEntity>>>{};
+  final _customMealsControllers =
+      <String, StreamController<List<FoodItemEntity>>>{};
+  final _favoritesControllers =
+      <String, StreamController<List<FoodItemEntity>>>{};
+  final _weightsControllers =
+      <String, StreamController<List<WeightEntryEntity>>>{};
+
+  void dispose() {
+    for (final c in _profileControllers.values) {
+      c.close();
+    }
+    for (final c in _logsControllers.values) {
+      c.close();
+    }
+    for (final c in _customMealsControllers.values) {
+      c.close();
+    }
+    for (final c in _favoritesControllers.values) {
+      c.close();
+    }
+    for (final c in _weightsControllers.values) {
+      c.close();
+    }
+  }
+
   @override
   Future<UserProfileEntity?> fetchUserProfile(String uid) async => profiles[uid];
 
   @override
+  Stream<UserProfileEntity?> watchUserProfile(String uid) =>
+      _profileControllers
+          .putIfAbsent(uid, StreamController<UserProfileEntity?>.broadcast)
+          .stream;
+
+  @override
   Future<void> saveUserProfile(String uid, UserProfileEntity profile) async {
     profiles[uid] = profile;
+    _profileControllers[uid]?.add(profile);
   }
 
   @override
@@ -41,8 +80,23 @@ class _InMemoryCloudStore implements CloudSyncService {
       Map<String, DailyLogEntity>.from(dailyLogs[uid] ?? const {});
 
   @override
+  Stream<Map<String, DailyLogEntity>> watchDailyLogs(
+    String uid, {
+    int recentDaysLimit = 30,
+  }) =>
+      _logsControllers
+          .putIfAbsent(
+            uid,
+            StreamController<Map<String, DailyLogEntity>>.broadcast,
+          )
+          .stream;
+
+  @override
   Future<void> saveDailyLog(String uid, DailyLogEntity log) async {
-    dailyLogs.putIfAbsent(uid, () => {})[log.dateKey] = log;
+    final syncedLog = log.copyWith(isPendingSync: false);
+    final map = dailyLogs.putIfAbsent(uid, () => {});
+    map[log.dateKey] = syncedLog;
+    _logsControllers[uid]?.add(Map<String, DailyLogEntity>.from(map));
   }
 
   @override
@@ -50,8 +104,16 @@ class _InMemoryCloudStore implements CloudSyncService {
       List<FoodItemEntity>.from(customMeals[uid] ?? const []);
 
   @override
+  Stream<List<FoodItemEntity>> watchCustomMeals(String uid) =>
+      _customMealsControllers
+          .putIfAbsent(uid, StreamController<List<FoodItemEntity>>.broadcast)
+          .stream;
+
+  @override
   Future<void> saveCustomMeal(String uid, FoodItemEntity meal) async {
-    customMeals.putIfAbsent(uid, () => []).add(meal);
+    final list = customMeals.putIfAbsent(uid, () => []);
+    list.insert(0, meal);
+    _customMealsControllers[uid]?.add(List<FoodItemEntity>.from(list));
   }
 
   @override
@@ -59,13 +121,24 @@ class _InMemoryCloudStore implements CloudSyncService {
       List<FoodItemEntity>.from(favorites[uid] ?? const []);
 
   @override
+  Stream<List<FoodItemEntity>> watchFavorites(String uid) =>
+      _favoritesControllers
+          .putIfAbsent(uid, StreamController<List<FoodItemEntity>>.broadcast)
+          .stream;
+
+  @override
   Future<void> saveFavorite(String uid, FoodItemEntity food) async {
-    favorites.putIfAbsent(uid, () => []).add(food);
+    final list = favorites.putIfAbsent(uid, () => []);
+    list.removeWhere((f) => f.id == food.id);
+    list.insert(0, food);
+    _favoritesControllers[uid]?.add(List<FoodItemEntity>.from(list));
   }
 
   @override
   Future<void> deleteFavorite(String uid, String foodId) async {
-    favorites[uid]?.removeWhere((f) => f.id == foodId);
+    final list = favorites.putIfAbsent(uid, () => []);
+    list.removeWhere((f) => f.id == foodId);
+    _favoritesControllers[uid]?.add(List<FoodItemEntity>.from(list));
   }
 
   @override
@@ -73,8 +146,16 @@ class _InMemoryCloudStore implements CloudSyncService {
       List<WeightEntryEntity>.from(weights[uid] ?? const []);
 
   @override
+  Stream<List<WeightEntryEntity>> watchWeightEntries(String uid) =>
+      _weightsControllers
+          .putIfAbsent(uid, StreamController<List<WeightEntryEntity>>.broadcast)
+          .stream;
+
+  @override
   Future<void> saveWeightEntry(String uid, WeightEntryEntity entry) async {
-    weights.putIfAbsent(uid, () => []).add(entry);
+    final list = weights.putIfAbsent(uid, () => []);
+    list.add(entry);
+    _weightsControllers[uid]?.add(List<WeightEntryEntity>.from(list));
   }
 
   @override
@@ -399,5 +480,126 @@ void main() {
           .any((f) => f.nameAr == 'وصفة هاتف 1'),
       isTrue,
     );
+  });
+
+  testWidgets(
+      'Simultaneous two-device live sync pushes Phone 1 edits & deletions to Phone 2 instantaneously without refresh',
+      (tester) async {
+    final phone1Storage = InMemoryLocalStorageService();
+    final phone2Storage = InMemoryLocalStorageService();
+    final liveCloud = _InMemoryCloudStore();
+    addTearDown(liveCloud.dispose);
+
+    const tdee = CalculateTdeeUseCase();
+    final initialProfile = tdee(
+      name: 'عمرو لايف',
+      email: 'live@test.com',
+      gender: Gender.male,
+      age: 24,
+      heightCm: 178,
+      weightKg: 75,
+      targetWeightKg: 80,
+      activityLevel: ActivityLevel.active,
+      goal: FitnessGoal.bulking,
+      onboardingCompleted: true,
+    );
+    liveCloud.profiles['uid_live@test.com'] = initialProfile;
+
+    final auth1 = _SwitchableAuthGateway();
+    final auth2 = _SwitchableAuthGateway();
+    late BuildContext p1;
+    late BuildContext p2;
+
+    await tester.pumpWidget(
+      Row(
+        textDirection: TextDirection.ltr,
+        children: [
+          Expanded(
+            child: AppProviders(
+              storage: phone1Storage,
+              authGateway: auth1,
+              cloudSync: liveCloud,
+              child: MaterialApp(
+                home: Builder(
+                  builder: (ctx) {
+                    p1 = ctx;
+                    return const SizedBox.shrink();
+                  },
+                ),
+              ),
+            ),
+          ),
+          Expanded(
+            child: AppProviders(
+              storage: phone2Storage,
+              authGateway: auth2,
+              cloudSync: liveCloud,
+              child: MaterialApp(
+                home: Builder(
+                  builder: (ctx) {
+                    p2 = ctx;
+                    return const SizedBox.shrink();
+                  },
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Both devices open the same account simultaneously
+    await p1
+        .read<AuthCubit>()
+        .loginWithEmail(email: 'live@test.com', password: 'password123');
+    await p2
+        .read<AuthCubit>()
+        .loginWithEmail(email: 'live@test.com', password: 'password123');
+    await tester.pumpAndSettle();
+
+    expect(p2.read<DailyDiaryCubit>().state.currentLog.items, isEmpty);
+
+    // Phone 1 adds a meal, water, weight, favorite, custom meal, and updates target profile
+    final chicken = EgyptianFoodLocalDataSource.builtInFoods
+        .firstWhere((f) => f.id == 'prot_chicken_breast');
+    await p1
+        .read<DailyDiaryCubit>()
+        .addFoodItem(food: chicken, grams: 200, slot: MealSlot.lunch);
+    await p1.read<DailyDiaryCubit>().addWater(500);
+    await p1.read<AnalyticsCubit>().logWeight(76.2);
+    await p1.read<SmartAlternativeCubit>().toggleFavorite(chicken);
+    await p1.read<FoodSearchCubit>().saveCustomMeal(
+          nameAr: 'وجبة لايف فورية',
+          components: [(food: chicken, grams: 150)],
+        );
+    final updatedProfile = initialProfile.copyWith(targetCalories: 2650);
+    await p1.read<AuthCubit>().updateSessionProfile(updatedProfile);
+    await tester.pumpAndSettle();
+
+    // Phone 2 updates instantaneously WITHOUT calling refresh or restarting!
+    expect(p2.read<DailyDiaryCubit>().state.currentLog.items, hasLength(1));
+    expect(p2.read<DailyDiaryCubit>().state.currentLog.waterMl, 500);
+    expect(p2.read<DashboardCubit>().state.consumedCalories, greaterThan(0));
+    expect(p2.read<AnalyticsCubit>().state.weightHistory.single.weightKg, 76.2);
+    expect(p2.read<SmartAlternativeCubit>().state.favorites, hasLength(1));
+    expect(
+      p2
+          .read<FoodSearchCubit>()
+          .state
+          .results
+          .any((f) => f.nameAr == 'وجبة لايف فورية'),
+      isTrue,
+    );
+    expect(p2.read<TdeeCalculatorCubit>().state.profile.targetCalories, 2650);
+
+    // Deleting meal & removing favorite on Phone 1 also removes them live on Phone 2
+    final itemId = p1.read<DailyDiaryCubit>().state.currentLog.items.single.id;
+    await p1.read<DailyDiaryCubit>().removeItem(itemId);
+    await p1.read<SmartAlternativeCubit>().toggleFavorite(chicken);
+    await tester.pumpAndSettle();
+
+    expect(p2.read<DailyDiaryCubit>().state.currentLog.items, isEmpty);
+    expect(p2.read<SmartAlternativeCubit>().state.favorites, isEmpty);
   });
 }

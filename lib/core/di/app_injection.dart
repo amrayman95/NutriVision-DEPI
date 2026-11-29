@@ -157,8 +157,10 @@ class _CrossModuleSyncListener extends StatefulWidget {
 class _CrossModuleSyncListenerState extends State<_CrossModuleSyncListener> {
   bool _hadAuthenticatedSession = false;
   String? _activeUid;
+  String? _realtimeUid;
 
   void _resetAllUserCubits(BuildContext ctx) {
+    ctx.read<AuthCubit>().stopProfileRealtimeSync();
     ctx.read<DailyDiaryCubit>().resetForSignedOutUser();
     ctx.read<AnalyticsCubit>().resetForSignedOutUser();
     ctx.read<SmartAlternativeCubit>().resetForSignedOutUser();
@@ -196,6 +198,7 @@ class _CrossModuleSyncListenerState extends State<_CrossModuleSyncListener> {
               if (_hadAuthenticatedSession) {
                 _hadAuthenticatedSession = false;
                 _activeUid = null;
+                _realtimeUid = null;
                 _resetAllUserCubits(ctx);
                 _syncModules(ctx);
               }
@@ -203,19 +206,38 @@ class _CrossModuleSyncListenerState extends State<_CrossModuleSyncListener> {
             }
 
             if (state is AuthAuthenticated) {
-              final isAccountSwitch =
-                  _activeUid != null && _activeUid != state.uid;
+              final uid = state.uid;
+              final isAccountSwitch = _activeUid != null && _activeUid != uid;
               _hadAuthenticatedSession = true;
-              _activeUid = state.uid;
+              _activeUid = uid;
               if (isAccountSwitch) {
+                _realtimeUid = null;
                 _resetAllUserCubits(ctx);
               }
 
               ctx.read<TdeeCalculatorCubit>().loadFromProfile(state.profile);
-              ctx.read<DailyDiaryCubit>().loadInitial(forceRemoteSync: true);
-              ctx.read<SmartAlternativeCubit>().loadFavorites();
-              ctx.read<AnalyticsCubit>().loadWeightHistory();
-              ctx.read<FoodSearchCubit>().reloadForCurrentUser();
+
+              if (uid != null && uid.isNotEmpty && _realtimeUid != uid) {
+                _realtimeUid = uid;
+                ctx.read<AuthCubit>().startProfileRealtimeSync(uid);
+                ctx.read<DailyDiaryCubit>()
+                  ..loadInitial(forceRemoteSync: true)
+                  ..startRealtimeSync(uid);
+                ctx.read<SmartAlternativeCubit>()
+                  ..loadFavorites()
+                  ..startRealtimeSync(uid);
+                ctx.read<AnalyticsCubit>()
+                  ..loadWeightHistory()
+                  ..startRealtimeSync(uid);
+                ctx.read<FoodSearchCubit>()
+                  ..reloadForCurrentUser()
+                  ..startRealtimeSync(uid);
+              } else if (uid == null || uid.isEmpty) {
+                ctx.read<DailyDiaryCubit>().loadInitial(forceRemoteSync: true);
+                ctx.read<SmartAlternativeCubit>().loadFavorites();
+                ctx.read<AnalyticsCubit>().loadWeightHistory();
+                ctx.read<FoodSearchCubit>().reloadForCurrentUser();
+              }
               _syncModules(ctx);
             }
           },
