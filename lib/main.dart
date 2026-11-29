@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'core/di/app_injection.dart';
+import 'core/network/dio_client.dart';
 import 'core/services/firebase_auth_service.dart';
 import 'core/services/firestore_sync_service.dart';
 import 'core/services/local_storage_service.dart';
@@ -16,6 +17,7 @@ import 'features/auth_tdee/presentation/cubit/auth_cubit.dart';
 import 'features/auth_tdee/presentation/screens/login_screen.dart';
 import 'features/auth_tdee/presentation/screens/onboarding_stepper_screen.dart';
 import 'features/auth_tdee/presentation/screens/splash_screen.dart';
+import 'features/food_database/data/datasources/global_food_remote_datasource.dart';
 import 'features/home_shell/main_shell_screen.dart';
 
 const String _googleWebClientId =
@@ -44,6 +46,10 @@ Future<void> main() async {
           : const NoOpCloudSyncService(),
       geminiDataSource:
           firebaseReady ? const FirebaseAiVisionRemoteDataSource() : null,
+      globalFoodRemoteDataSource: GlobalFoodRemoteDataSourceImpl(
+        dio: DioClient().dio,
+        enableFirebaseAi: firebaseReady,
+      ),
     ),
   );
 }
@@ -55,6 +61,7 @@ class NutriVisionApp extends StatelessWidget {
     this.authGateway,
     this.cloudSync,
     this.geminiDataSource,
+    this.globalFoodRemoteDataSource,
     this.skipSplash = false,
   });
 
@@ -62,6 +69,7 @@ class NutriVisionApp extends StatelessWidget {
   final AuthGateway? authGateway;
   final CloudSyncService? cloudSync;
   final GeminiVisionRemoteDataSource? geminiDataSource;
+  final GlobalFoodRemoteDataSource? globalFoodRemoteDataSource;
   final bool skipSplash;
 
   @override
@@ -71,6 +79,7 @@ class NutriVisionApp extends StatelessWidget {
       authGateway: authGateway ?? LocalFallbackAuthGateway(),
       cloudSync: cloudSync ?? const NoOpCloudSyncService(),
       geminiDataSource: geminiDataSource,
+      globalFoodRemoteDataSource: globalFoodRemoteDataSource,
       child: BlocBuilder<ThemeCubit, ThemeMode>(
         builder: (context, themeMode) {
           return MaterialApp(

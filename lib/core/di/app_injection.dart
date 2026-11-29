@@ -12,6 +12,7 @@ import '../../features/daily_diary/presentation/cubit/daily_diary_cubit.dart';
 import '../../features/dashboard_analytics/presentation/cubit/analytics_cubit.dart';
 import '../../features/dashboard_analytics/presentation/cubit/dashboard_cubit.dart';
 import '../../features/food_database/data/datasources/egyptian_food_local_datasource.dart';
+import '../../features/food_database/data/datasources/global_food_remote_datasource.dart';
 import '../../features/food_database/presentation/cubit/food_search_cubit.dart';
 import '../../features/smart_alternatives/data/datasources/smart_alternatives_local_datasource.dart';
 import '../../features/smart_alternatives/presentation/cubit/meal_recommendation_cubit.dart';
@@ -32,6 +33,7 @@ class AppProviders extends StatelessWidget {
     required this.cloudSync,
     required this.child,
     this.geminiDataSource,
+    this.globalFoodRemoteDataSource,
     this.config = const AppConfig(),
   });
 
@@ -39,6 +41,7 @@ class AppProviders extends StatelessWidget {
   final AuthGateway authGateway;
   final CloudSyncService cloudSync;
   final GeminiVisionRemoteDataSource? geminiDataSource;
+  final GlobalFoodRemoteDataSource? globalFoodRemoteDataSource;
   final AppConfig config;
   final Widget child;
 
@@ -89,7 +92,10 @@ class AppProviders extends StatelessWidget {
           ),
         ),
         BlocProvider<FoodSearchCubit>(
-          create: (_) => FoodSearchCubit(dataSource: foodDataSource),
+          create: (_) => FoodSearchCubit(
+            dataSource: foodDataSource,
+            remoteDataSource: globalFoodRemoteDataSource,
+          ),
         ),
         BlocProvider<DailyDiaryCubit>(
           create: (_) => DailyDiaryCubit(repository: diaryRepo)..loadInitial(),

@@ -3,7 +3,9 @@ import 'dart:async';
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../core/errors/exceptions.dart';
 import '../../data/datasources/egyptian_food_local_datasource.dart';
+import '../../data/datasources/global_food_remote_datasource.dart';
 import '../../domain/entities/food_item_entity.dart';
 
 class FoodSearchState extends Equatable {
@@ -11,43 +13,72 @@ class FoodSearchState extends Equatable {
     required this.query,
     required this.selectedCategory,
     required this.results,
+    this.remoteResults = const [],
     this.isSearching = false,
+    this.isSearchingRemote = false,
+    this.isSearchingAi = false,
+    this.aiError,
   });
 
   final String query;
   final FoodCategory selectedCategory;
   final List<FoodItemEntity> results;
+  final List<FoodItemEntity> remoteResults;
   final bool isSearching;
+  final bool isSearchingRemote;
+  final bool isSearchingAi;
+  final String? aiError;
 
   FoodSearchState copyWith({
     String? query,
     FoodCategory? selectedCategory,
     List<FoodItemEntity>? results,
+    List<FoodItemEntity>? remoteResults,
     bool? isSearching,
+    bool? isSearchingRemote,
+    bool? isSearchingAi,
+    String? aiError,
+    bool clearAiError = false,
   }) {
     return FoodSearchState(
       query: query ?? this.query,
       selectedCategory: selectedCategory ?? this.selectedCategory,
       results: results ?? this.results,
+      remoteResults: remoteResults ?? this.remoteResults,
       isSearching: isSearching ?? this.isSearching,
+      isSearchingRemote: isSearchingRemote ?? this.isSearchingRemote,
+      isSearchingAi: isSearchingAi ?? this.isSearchingAi,
+      aiError: clearAiError ? null : (aiError ?? this.aiError),
     );
   }
 
   @override
-  List<Object?> get props => [query, selectedCategory, results, isSearching];
+  List<Object?> get props => [
+        query,
+        selectedCategory,
+        results,
+        remoteResults,
+        isSearching,
+        isSearchingRemote,
+        isSearchingAi,
+        aiError,
+      ];
 }
 
 class FoodSearchCubit extends Cubit<FoodSearchState> {
   FoodSearchCubit({
     required EgyptianFoodLocalDataSource dataSource,
+    GlobalFoodRemoteDataSource? remoteDataSource,
     Duration debounceDuration = const Duration(milliseconds: 280),
   }) : this._(
           dataSource: dataSource,
+          remoteDataSource: remoteDataSource,
           debounceDuration: debounceDuration,
         );
 
   FoodSearchCubit._({
     required this._dataSource,
+    required this._remoteDataSource,
     required this._debounceDuration,
   }) : super(
           FoodSearchState(
@@ -58,20 +89,100 @@ class FoodSearchCubit extends Cubit<FoodSearchState> {
         );
 
   final EgyptianFoodLocalDataSource _dataSource;
+  final GlobalFoodRemoteDataSource? _remoteDataSource;
   final Duration _debounceDuration;
   Timer? _debounceTimer;
+  int _searchSeq = 0;
+
+  static String normalizeArabic(String input) {
+    return input
+        .trim()
+        .toLowerCase()
+        .replaceAll(RegExp(r'[أإآ]'), 'ا')
+        .replaceAll('ة', 'ه')
+        .replaceAll('ى', 'ي');
+  }
 
   void onQueryChanged(String query) {
     _debounceTimer?.cancel();
-    emit(state.copyWith(query: query, isSearching: true));
+    _searchSeq++;
+    emit(
+      state.copyWith(
+        query: query,
+        isSearching: true,
+        clearAiError: true,
+        remoteResults: query.trim().length < 2 ? const [] : null,
+      ),
+    );
     _debounceTimer = Timer(_debounceDuration, () {
       _applyFilters(query: query, category: state.selectedCategory);
+      _triggerRemoteSearch(query);
     });
   }
 
   void selectCategory(FoodCategory category) {
     _debounceTimer?.cancel();
     _applyFilters(query: state.query, category: category);
+  }
+
+  Future<void> searchGlobalWithAi() async {
+    final trimmed = state.query.trim();
+    final remote = _remoteDataSource;
+    if (trimmed.length < 2 || remote == null) return;
+
+    final seq = ++_searchSeq;
+    emit(state.copyWith(isSearchingAi: true, clearAiError: true));
+    try {
+      final aiItems = await remote.searchWithAi(trimmed);
+      if (isClosed || seq != _searchSeq) return;
+      final existingIds = aiItems.map((e) => e.id).toSet();
+      final merged = [
+        ...aiItems,
+        ...state.remoteResults.where((r) => !existingIds.contains(r.id)),
+      ];
+      emit(
+        state.copyWith(
+          remoteResults: merged,
+          isSearchingAi: false,
+          aiError: aiItems.isEmpty
+              ? 'لم يتم العثور على نتائج لهذا البحث. جرّب كتابة اسم الأكلة بشكل أوضح.'
+              : null,
+        ),
+      );
+    } on AppException catch (e) {
+      if (isClosed || seq != _searchSeq) return;
+      emit(state.copyWith(isSearchingAi: false, aiError: e.message));
+    } catch (_) {
+      if (isClosed || seq != _searchSeq) return;
+      emit(
+        state.copyWith(
+          isSearchingAi: false,
+          aiError: 'تعذر البحث بالذكاء الاصطناعي حالياً. حاول مرة أخرى.',
+        ),
+      );
+    }
+  }
+
+  Future<void> _triggerRemoteSearch(String query) async {
+    final trimmed = query.trim();
+    final remote = _remoteDataSource;
+    if (trimmed.length < 2 || remote == null) {
+      if (!isClosed && state.remoteResults.isNotEmpty) {
+        emit(state.copyWith(remoteResults: const [], isSearchingRemote: false));
+      }
+      return;
+    }
+
+    final seq = _searchSeq;
+    emit(state.copyWith(isSearchingRemote: true));
+    final items = await remote.searchOpenFoodFacts(trimmed);
+    if (isClosed || seq != _searchSeq) return;
+    emit(
+      state.copyWith(
+        remoteResults: items,
+        isSearchingRemote: false,
+      ),
+    );
   }
 
   Future<FoodItemEntity> saveCustomMeal({
@@ -128,7 +239,7 @@ class FoodSearchCubit extends Cubit<FoodSearchState> {
     required String query,
     required FoodCategory category,
   }) {
-    final normalized = query.trim().toLowerCase();
+    final normalized = normalizeArabic(query);
     final all = _dataSource.getAllFoods();
 
     final filtered = all.where((food) {
@@ -139,12 +250,13 @@ class FoodSearchCubit extends Cubit<FoodSearchState> {
       };
       if (!matchesCategory) return false;
       if (normalized.isEmpty) return true;
-      return food.nameAr.toLowerCase().contains(normalized) ||
-          (food.nameEn?.toLowerCase().contains(normalized) ?? false);
+      return normalizeArabic(food.nameAr).contains(normalized) ||
+          (food.nameEn != null &&
+              food.nameEn!.toLowerCase().contains(normalized));
     }).toList(growable: false);
 
     emit(
-      FoodSearchState(
+      state.copyWith(
         query: query,
         selectedCategory: category,
         results: filtered,

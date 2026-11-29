@@ -2,9 +2,14 @@ import 'package:equatable/equatable.dart';
 
 enum FoodCategory {
   all('الكل'),
-  egyptian('أكلات مصرية'),
-  bakery('مخبوزات'),
-  protein('بروتينات'),
+  egyptian('أكلات مصرية وعربية'),
+  bakery('مخبوزات وحبوب'),
+  protein('بروتينات ولحوم'),
+  dairy('ألبان وأجبان'),
+  fruitsVeg('فواكه وخضار'),
+  fatsNuts('مكسرات وزيوت'),
+  fastFood('وجبات سريعة وعالمية'),
+  drinksSnacks('مشروبات وحلويات'),
   customMeals('وجباتي المجمعة');
 
   const FoodCategory(this.labelAr);
@@ -54,12 +59,13 @@ class FoodItemEntity extends Equatable {
 
   factory FoodItemEntity.fromJson(Map<String, dynamic> json) {
     final unitsRaw = json['availableUnits'] as List<dynamic>? ?? const [];
+    final rawCat = json['category'] as String? ?? 'egyptian';
     return FoodItemEntity(
       id: json['id'] as String,
       nameAr: json['nameAr'] as String,
       nameEn: json['nameEn'] as String?,
-      category:
-          FoodCategory.values.byName(json['category'] as String? ?? 'egyptian'),
+      category: FoodCategory.values.where((c) => c.name == rawCat).firstOrNull ??
+          FoodCategory.egyptian,
       caloriesPer100g: (json['caloriesPer100g'] as num).toDouble(),
       proteinPer100g: (json['proteinPer100g'] as num).toDouble(),
       carbsPer100g: (json['carbsPer100g'] as num).toDouble(),

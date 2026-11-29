@@ -131,43 +131,199 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
               ),
               const SizedBox(height: 10),
               Expanded(
-                child: state.results.isEmpty
-                    ? Center(
-                        child: Text(
-                          'لا توجد نتائج مطابقة لبحثك.',
-                          style:
-                              Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                    color: context.textSecondaryColor,
-                                  ),
-                        ),
-                      )
-                    : ListView.separated(
-                        padding: const EdgeInsets.all(
-                          AppDimensions.screenPadding,
-                        ),
-                        itemCount: state.results.length,
-                        separatorBuilder: (_, _) => const SizedBox(height: 10),
-                        itemBuilder: (context, index) {
-                          final food = state.results[index];
-                          return _FoodItemCard(
-                            food: food,
-                            onTap: () {
-                              Navigator.of(context).push(
-                                MaterialPageRoute<void>(
-                                  builder: (_) => FoodDetailsCalculatorScreen(
-                                    food: food,
-                                    initialSlot: widget.initialSlot,
-                                  ),
-                                ),
-                              );
-                            },
-                          );
-                        },
-                      ),
+                child: _buildResultsList(context, cubit, state),
               ),
             ],
           );
         },
+      ),
+    );
+  }
+
+  void _openFoodDetails(BuildContext context, FoodItemEntity food) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => FoodDetailsCalculatorScreen(
+          food: food,
+          initialSlot: widget.initialSlot,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildResultsList(
+    BuildContext context,
+    FoodSearchCubit cubit,
+    FoodSearchState state,
+  ) {
+    final trimmedQuery = state.query.trim();
+    final hasQuery = trimmedQuery.length >= 2;
+    final hasLocal = state.results.isNotEmpty;
+    final hasRemote = state.remoteResults.isNotEmpty;
+
+    return ListView(
+      padding: const EdgeInsets.all(AppDimensions.screenPadding),
+      children: [
+        if (hasQuery) ...[
+          _AiLookupBanner(
+            query: trimmedQuery,
+            isLoading: state.isSearchingAi,
+            errorText: state.aiError,
+            onTap: cubit.searchGlobalWithAi,
+          ),
+          const SizedBox(height: 12),
+        ],
+        if (hasLocal)
+          for (var i = 0; i < state.results.length; i++) ...[
+            _FoodItemCard(
+              food: state.results[i],
+              onTap: () => _openFoodDetails(context, state.results[i]),
+            ),
+            if (i < state.results.length - 1) const SizedBox(height: 10),
+          ]
+        else if (!hasRemote && !state.isSearchingRemote && !state.isSearchingAi)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 28),
+            child: Center(
+              child: Text(
+                hasQuery
+                    ? 'لم نجد نتائج محلية — اضغط «بحث ذكي بالـ AI» بالأعلى لحساب أي أكلة في العالم فوراً!'
+                    : 'لا توجد نتائج مطابقة لبحثك.',
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: context.textSecondaryColor,
+                    ),
+              ),
+            ),
+          ),
+        if (hasQuery && (state.isSearchingRemote || hasRemote)) ...[
+          const SizedBox(height: 18),
+          Row(
+            children: [
+              const Icon(
+                Icons.public_rounded,
+                size: 16,
+                color: AppColors.primary,
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  'نتائج عالمية عبر الإنترنت',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: context.textPrimaryColor,
+                      ),
+                ),
+              ),
+              if (state.isSearchingRemote)
+                const SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: AppColors.primary,
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          for (var i = 0; i < state.remoteResults.length; i++) ...[
+            _FoodItemCard(
+              food: state.remoteResults[i],
+              onTap: () => _openFoodDetails(context, state.remoteResults[i]),
+            ),
+            if (i < state.remoteResults.length - 1) const SizedBox(height: 10),
+          ],
+        ],
+      ],
+    );
+  }
+}
+
+class _AiLookupBanner extends StatelessWidget {
+  const _AiLookupBanner({
+    required this.query,
+    required this.isLoading,
+    required this.onTap,
+    this.errorText,
+  });
+
+  final String query;
+  final bool isLoading;
+  final VoidCallback onTap;
+  final String? errorText;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppColors.primaryGlow,
+        borderRadius: BorderRadius.circular(AppDimensions.cardBorderRadius),
+        border: Border.all(
+          color: AppColors.primary.withValues(alpha: 0.45),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              const Icon(
+                Icons.auto_awesome_rounded,
+                color: AppColors.primary,
+                size: 20,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'مش لاقي "$query"؟ احسبها فوراً بالذكاء الاصطناعي من أي مطبخ عالمي',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: context.textPrimaryColor,
+                        fontWeight: FontWeight.w600,
+                      ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              SizedBox(
+                height: 36,
+                child: ElevatedButton(
+                  key: const Key('ai_global_search_button'),
+                  onPressed: isLoading ? null : onTap,
+                  style: ElevatedButton.styleFrom(
+                    minimumSize: const Size(84, 36),
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                  ),
+                  child: isLoading
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: AppColors.onPrimary,
+                          ),
+                        )
+                      : const Text(
+                          'بحث AI',
+                          style: TextStyle(fontSize: 12),
+                        ),
+                ),
+              ),
+            ],
+          ),
+          if (errorText != null && errorText!.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Text(
+              errorText!,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: AppColors.fats,
+                    fontSize: 11,
+                  ),
+            ),
+          ],
+        ],
       ),
     );
   }
