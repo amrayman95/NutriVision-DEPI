@@ -48,7 +48,7 @@ class _MainShellScreenState extends State<MainShellScreen> {
     ];
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: context.bgColor,
       body: IndexedStack(
         index: _selectedIndex,
         children: pages,

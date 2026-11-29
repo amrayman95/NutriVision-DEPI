@@ -49,7 +49,7 @@ class MacroBadge extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                          color: AppColors.textPrimary,
+                          color: context.textPrimaryColor,
                           fontWeight: FontWeight.w600,
                         ),
                   ),
@@ -73,7 +73,7 @@ class MacroBadge extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: AppColors.textPrimary,
+                        color: context.textPrimaryColor,
                         fontWeight: FontWeight.w700,
                       ),
                 ),

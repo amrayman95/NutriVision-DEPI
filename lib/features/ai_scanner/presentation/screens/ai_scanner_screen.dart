@@ -8,7 +8,6 @@ import 'package:image/image.dart' as img;
 import 'package:image_picker/image_picker.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
-import '../../../../core/services/gemini_api_key_service.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_dimensions.dart';
 import '../../domain/entities/analyzed_meal_entity.dart';
@@ -237,10 +236,10 @@ class _AiScannerScreenState extends State<AiScannerScreen>
       context: context,
       builder: (dialogContext) {
         return AlertDialog(
-          backgroundColor: AppColors.surface,
+          backgroundColor: dialogContext.surfaceColor,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(AppDimensions.cardBorderRadius),
-            side: const BorderSide(color: AppColors.border),
+            side: BorderSide(color: dialogContext.borderColor),
           ),
           title: const Text('إدخال الباركود يدوياً'),
           content: TextField(
@@ -254,9 +253,9 @@ class _AiScannerScreenState extends State<AiScannerScreen>
           actions: [
             TextButton(
               onPressed: () => Navigator.of(dialogContext).pop(),
-              child: const Text(
+              child: Text(
                 'إلغاء',
-                style: TextStyle(color: AppColors.textSecondary),
+                style: TextStyle(color: dialogContext.textSecondaryColor),
               ),
             ),
             ElevatedButton(
@@ -279,106 +278,6 @@ class _AiScannerScreenState extends State<AiScannerScreen>
     }
   }
 
-  GeminiApiKeyService? _readKeyServiceOrNull() {
-    try {
-      return context.read<GeminiApiKeyService>();
-    } catch (_) {
-      return null;
-    }
-  }
-
-  Future<void> _showGeminiKeyDialog() async {
-    final keyService = _readKeyServiceOrNull();
-    if (keyService == null) return;
-
-    final controller = TextEditingController(
-      text: keyService.isStoredLocally ? keyService.apiKey : '',
-    );
-    final action = await showDialog<String>(
-      context: context,
-      builder: (dialogCtx) {
-        return AlertDialog(
-          backgroundColor: AppColors.surface,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppDimensions.cardBorderRadius),
-            side: const BorderSide(color: AppColors.border),
-          ),
-          title: const Text('تفعيل الذكاء الاصطناعي الحقيقي'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'لتحليل صور الوجبات الحقيقية بدلاً من المعاينة التجريبية، الصق مفتاح Gemini API المجاني من:\nhttps://aistudio.google.com/apikey',
-                style: TextStyle(
-                  color: AppColors.textSecondary,
-                  fontSize: 12,
-                ),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                key: const Key('gemini_api_key_input'),
-                controller: controller,
-                obscureText: true,
-                decoration: const InputDecoration(
-                  labelText: 'Gemini API Key',
-                  hintText: 'AIzaSy...',
-                ),
-              ),
-            ],
-          ),
-          actions: [
-            if (keyService.isStoredLocally)
-              TextButton(
-                onPressed: () => Navigator.of(dialogCtx).pop('__CLEAR__'),
-                child: const Text(
-                  'مسح المفتاح',
-                  style: TextStyle(color: AppColors.fats),
-                ),
-              ),
-            TextButton(
-              onPressed: () => Navigator.of(dialogCtx).pop(),
-              child: const Text(
-                'إلغاء',
-                style: TextStyle(color: AppColors.textSecondary),
-              ),
-            ),
-            ElevatedButton(
-              onPressed: () =>
-                  Navigator.of(dialogCtx).pop(controller.text.trim()),
-              style: ElevatedButton.styleFrom(
-                minimumSize: const Size(96, 44),
-              ),
-              child: const Text('حفظ'),
-            ),
-          ],
-        );
-      },
-    );
-    controller.dispose();
-
-    if (!mounted || action == null) return;
-    if (action == '__CLEAR__') {
-      await keyService.clearApiKey();
-      if (mounted) {
-        setState(() {});
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('تم مسح المفتاح والعودة لوضع المعاينة')),
-        );
-      }
-    } else if (action.isNotEmpty) {
-      await keyService.saveApiKey(action);
-      if (mounted) {
-        setState(() {});
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('تم تفعيل Gemini Vision AI الحقيقي بنجاح!'),
-          ),
-        );
-      }
-    }
-  }
-
   void _handleConfirmedMeal(AnalyzedMealEntity meal) {
     if (widget.onMealConfirmed != null) {
       widget.onMealConfirmed!(meal);
@@ -397,7 +296,7 @@ class _AiScannerScreenState extends State<AiScannerScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: context.bgColor,
       body: BlocConsumer<AiScannerCubit, AiScannerState>(
         listener: (context, state) async {
           if (state is AiScannerSuccessWithIngredients && !_isReviewSheetOpen) {
@@ -462,17 +361,6 @@ class _AiScannerScreenState extends State<AiScannerScreen>
                           ),
                           const SizedBox(width: 8),
                           _CircularIconAction(
-                            key: const Key('gemini_key_settings_button'),
-                            icon: Icons.vpn_key_rounded,
-                            tooltip: (_readKeyServiceOrNull()?.hasApiKey ?? false)
-                                ? 'AI الحقيقي مُفعّل'
-                                : 'تفعيل مفتاح Gemini AI',
-                            isActive:
-                                _readKeyServiceOrNull()?.hasApiKey ?? false,
-                            onTap: _showGeminiKeyDialog,
-                          ),
-                          const SizedBox(width: 8),
-                          _CircularIconAction(
                             icon: _torchOn
                                 ? Icons.flash_on_rounded
                                 : Icons.flash_off_rounded,
@@ -490,11 +378,11 @@ class _AiScannerScreenState extends State<AiScannerScreen>
                             vertical: 8,
                           ),
                           decoration: BoxDecoration(
-                            color: AppColors.surface.withValues(alpha: 0.88),
+                            color: context.surfaceColor.withValues(alpha: 0.88),
                             borderRadius: BorderRadius.circular(
                               AppDimensions.buttonBorderRadius,
                             ),
-                            border: Border.all(color: AppColors.border),
+                            border: Border.all(color: context.borderColor),
                           ),
                           child: Text(
                             state.mode == ScannerMode.aiMealVision
@@ -503,7 +391,7 @@ class _AiScannerScreenState extends State<AiScannerScreen>
                             textAlign: TextAlign.center,
                             style:
                                 Theme.of(context).textTheme.bodySmall?.copyWith(
-                                      color: AppColors.textSecondary,
+                                      color: context.textSecondaryColor,
                                     ),
                           ),
                         ),
@@ -543,7 +431,7 @@ class _AiScannerScreenState extends State<AiScannerScreen>
     if (mode == ScannerMode.barcodeScanner) {
       final controller = _barcodeController;
       if (controller == null) {
-        return const ColoredBox(color: AppColors.background);
+        return ColoredBox(color: context.bgColor);
       }
       return MobileScanner(
         controller: controller,
@@ -570,9 +458,9 @@ class _AiScannerScreenState extends State<AiScannerScreen>
     if (_isInitializingCamera ||
         _cameraController == null ||
         !_cameraController!.value.isInitialized) {
-      return const ColoredBox(
-        color: AppColors.background,
-        child: Center(
+      return ColoredBox(
+        color: context.bgColor,
+        child: const Center(
           child: CircularProgressIndicator(color: AppColors.primary),
         ),
       );
@@ -597,10 +485,10 @@ class _AiScannerScreenState extends State<AiScannerScreen>
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       decoration: BoxDecoration(
-        color: AppColors.surface.withValues(alpha: 0.92),
+        color: context.surfaceColor.withValues(alpha: 0.92),
         borderRadius: BorderRadius.circular(AppDimensions.cardBorderRadius),
         border: Border.all(
-          color: AppColors.border,
+          color: context.borderColor,
           width: AppDimensions.cardBorderWidth,
         ),
       ),
@@ -644,12 +532,14 @@ class _AiScannerScreenState extends State<AiScannerScreen>
                 ),
                 child: DecoratedBox(
                   decoration: BoxDecoration(
-                    color: isBusy ? AppColors.textSecondary : AppColors.primary,
+                    color: isBusy
+                        ? context.textSecondaryColor
+                        : AppColors.primary,
                     shape: BoxShape.circle,
                   ),
                   child: const Icon(
                     Icons.camera_alt_rounded,
-                    color: AppColors.textPrimary,
+                    color: AppColors.onPrimary,
                     size: 28,
                   ),
                 ),
@@ -668,7 +558,6 @@ class _AiScannerScreenState extends State<AiScannerScreen>
 
 class _CircularIconAction extends StatelessWidget {
   const _CircularIconAction({
-    super.key,
     required this.icon,
     required this.tooltip,
     required this.onTap,
@@ -691,18 +580,20 @@ class _CircularIconAction extends StatelessWidget {
           width: 46,
           height: 46,
           decoration: BoxDecoration(
-            color: isActive ? AppColors.primary : AppColors.surface,
+            color: isActive ? AppColors.primary : context.surfaceColor,
             shape: BoxShape.circle,
             border: Border.all(
-              color: isActive ? AppColors.primary : AppColors.border,
+              color: isActive ? AppColors.primary : context.borderColor,
               width: AppDimensions.cardBorderWidth,
             ),
           ),
           child: Icon(
             icon,
             color: onTap == null
-                ? AppColors.textSecondary.withValues(alpha: 0.45)
-                : AppColors.textPrimary,
+                ? context.textSecondaryColor.withValues(alpha: 0.45)
+                : isActive
+                    ? AppColors.onPrimary
+                    : context.textPrimaryColor,
             size: 22,
           ),
         ),
@@ -727,7 +618,7 @@ class _CameraUnavailableFallback extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      color: AppColors.background,
+      color: context.bgColor,
       alignment: Alignment.center,
       padding: const EdgeInsets.symmetric(horizontal: 32),
       child: Column(
@@ -745,7 +636,7 @@ class _CameraUnavailableFallback extends StatelessWidget {
             'الكاميرا غير متاحة على هذا الجهاز',
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  color: AppColors.textPrimary,
+                  color: context.textPrimaryColor,
                   fontWeight: FontWeight.w700,
                 ),
           ),
@@ -756,7 +647,7 @@ class _CameraUnavailableFallback extends StatelessWidget {
                 : 'اختر صورة من المعرض أو جرّب التحليل السريع بالأسفل',
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: AppColors.textSecondary,
+                  color: context.textSecondaryColor,
                 ),
           ),
           const SizedBox(height: 16),
@@ -812,7 +703,7 @@ class _ErrorBannerCard extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: context.surfaceColor,
         borderRadius: BorderRadius.circular(AppDimensions.cardBorderRadius),
         border: Border.all(
           color: AppColors.fats.withValues(alpha: 0.7),
@@ -834,7 +725,7 @@ class _ErrorBannerCard extends StatelessWidget {
                 child: Text(
                   state.message,
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: AppColors.textPrimary,
+                        color: context.textPrimaryColor,
                         fontWeight: FontWeight.w600,
                       ),
                 ),

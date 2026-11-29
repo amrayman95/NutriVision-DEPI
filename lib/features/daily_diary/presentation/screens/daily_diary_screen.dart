@@ -18,7 +18,7 @@ class DailyDiaryScreen extends StatelessWidget {
     final targetProfile = context.watch<TdeeCalculatorCubit>().state.profile;
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: context.bgColor,
       appBar: AppBar(
         title: const Text('يوميات التغذية'),
         actions: [
@@ -78,10 +78,10 @@ class DailyDiaryScreen extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
-                  color: AppColors.surface,
+                  color: context.surfaceColor,
                   borderRadius:
                       BorderRadius.circular(AppDimensions.cardBorderRadius),
-                  border: Border.all(color: AppColors.border),
+                  border: Border.all(color: context.borderColor),
                 ),
                 child: Column(
                   children: [
@@ -219,11 +219,11 @@ class _HorizontalCalendarStrip extends StatelessWidget {
             child: Container(
               width: 56,
               decoration: BoxDecoration(
-                color: isSelected ? AppColors.primary : AppColors.surface,
+                color: isSelected ? AppColors.primary : context.surfaceColor,
                 borderRadius:
                     BorderRadius.circular(AppDimensions.buttonBorderRadius),
                 border: Border.all(
-                  color: isSelected ? AppColors.primary : AppColors.border,
+                  color: isSelected ? AppColors.primary : context.borderColor,
                 ),
               ),
               child: Column(
@@ -234,17 +234,19 @@ class _HorizontalCalendarStrip extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 11,
                       color: isSelected
-                          ? AppColors.textPrimary
-                          : AppColors.textSecondary,
+                          ? AppColors.onPrimary
+                          : context.textSecondaryColor,
                     ),
                   ),
                   const SizedBox(height: 4),
                   Text(
                     '${day.day}',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w800,
-                      color: AppColors.textPrimary,
+                      color: isSelected
+                          ? AppColors.onPrimary
+                          : context.textPrimaryColor,
                     ),
                   ),
                 ],
@@ -273,11 +275,11 @@ class _MealSlotExpandableCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: AppColors.surface,
+      color: context.surfaceColor,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppDimensions.cardBorderRadius),
-        side: const BorderSide(
-          color: AppColors.border,
+        side: BorderSide(
+          color: context.borderColor,
           width: AppDimensions.cardBorderWidth,
         ),
       ),
@@ -294,9 +296,9 @@ class _MealSlotExpandableCard extends StatelessWidget {
                   slot.labelAr,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontWeight: FontWeight.w700,
-                    color: AppColors.textPrimary,
+                    color: context.textPrimaryColor,
                   ),
                 ),
               ),
@@ -334,11 +336,14 @@ class _MealSlotExpandableCard extends StatelessWidget {
           ),
           children: [
             if (items.isEmpty)
-              const Padding(
-                padding: EdgeInsets.only(bottom: 14, right: 16, left: 16),
+              Padding(
+                padding: const EdgeInsets.only(bottom: 14, right: 16, left: 16),
                 child: Text(
                   'لم يتم تسجيل أصناف بعد — اضغط + للإضافة',
-                  style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
+                  style: TextStyle(
+                    color: context.textSecondaryColor,
+                    fontSize: 12,
+                  ),
                 ),
               )
             else
@@ -364,8 +369,8 @@ class _MealSlotExpandableCard extends StatelessWidget {
                     ),
                     subtitle: Text(
                       '${item.weightGrams.round()} جم • P ${item.proteinGrams.toStringAsFixed(0)}g • C ${item.carbsGrams.toStringAsFixed(0)}g • F ${item.fatsGrams.toStringAsFixed(0)}g',
-                      style: const TextStyle(
-                        color: AppColors.textSecondary,
+                      style: TextStyle(
+                        color: context.textSecondaryColor,
                         fontSize: 11,
                       ),
                     ),
@@ -374,8 +379,8 @@ class _MealSlotExpandableCard extends StatelessWidget {
                       children: [
                         Text(
                           '${item.calories.round()} kcal',
-                          style: const TextStyle(
-                            color: AppColors.textPrimary,
+                          style: TextStyle(
+                            color: context.textPrimaryColor,
                             fontWeight: FontWeight.w700,
                           ),
                         ),
@@ -451,7 +456,7 @@ class _MealSlotExpandableCard extends StatelessWidget {
       context: context,
       builder: (dialogCtx) {
         return AlertDialog(
-          backgroundColor: AppColors.surface,
+          backgroundColor: dialogCtx.surfaceColor,
           title: Text('تعديل وزن ${item.nameAr}'),
           content: TextField(
             controller: controller,
@@ -503,9 +508,9 @@ class _WaterTrackerCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: context.surfaceColor,
         borderRadius: BorderRadius.circular(AppDimensions.cardBorderRadius),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: context.borderColor),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -551,7 +556,7 @@ class _WaterTrackerCard extends StatelessWidget {
             child: LinearProgressIndicator(
               value: progress,
               minHeight: 8,
-              backgroundColor: AppColors.background,
+              backgroundColor: context.bgColor,
               color: AppColors.protein,
             ),
           ),

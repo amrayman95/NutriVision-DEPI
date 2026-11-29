@@ -18,7 +18,7 @@ class AnalyticsProgressScreen extends StatelessWidget {
     final profile = context.watch<TdeeCalculatorCubit>().state.profile;
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: context.bgColor,
       appBar: AppBar(title: const Text('الإحصائيات وتطور الوزن')),
       body: BlocBuilder<AnalyticsCubit, AnalyticsState>(
         builder: (context, state) {
@@ -37,10 +37,10 @@ class AnalyticsProgressScreen extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: AppColors.surface,
+                  color: context.surfaceColor,
                   borderRadius:
                       BorderRadius.circular(AppDimensions.cardBorderRadius),
-                  border: Border.all(color: AppColors.border),
+                  border: Border.all(color: context.borderColor),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -54,8 +54,8 @@ class AnalyticsProgressScreen extends StatelessWidget {
                     const SizedBox(height: 4),
                     Text(
                       'الهدف اليومي: ${profile.targetCalories.round()} سعرة',
-                      style: const TextStyle(
-                        color: AppColors.textSecondary,
+                      style: TextStyle(
+                        color: context.textSecondaryColor,
                         fontSize: 12,
                       ),
                     ),
@@ -68,8 +68,8 @@ class AnalyticsProgressScreen extends StatelessWidget {
                           gridData: FlGridData(
                             show: true,
                             drawVerticalLine: false,
-                            getDrawingHorizontalLine: (_) => const FlLine(
-                              color: AppColors.border,
+                            getDrawingHorizontalLine: (_) => FlLine(
+                              color: context.borderColor,
                               strokeWidth: 0.7,
                             ),
                           ),
@@ -87,8 +87,8 @@ class AnalyticsProgressScreen extends StatelessWidget {
                                 reservedSize: 42,
                                 getTitlesWidget: (val, _) => Text(
                                   val.round().toString(),
-                                  style: const TextStyle(
-                                    color: AppColors.textSecondary,
+                                  style: TextStyle(
+                                    color: context.textSecondaryColor,
                                     fontSize: 10,
                                   ),
                                 ),
@@ -109,8 +109,8 @@ class AnalyticsProgressScreen extends StatelessWidget {
                                       .last;
                                   return Text(
                                     dayLabel,
-                                    style: const TextStyle(
-                                      color: AppColors.textSecondary,
+                                    style: TextStyle(
+                                      color: context.textSecondaryColor,
                                       fontSize: 10,
                                     ),
                                   );
@@ -147,10 +147,10 @@ class AnalyticsProgressScreen extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: AppColors.surface,
+                  color: context.surfaceColor,
                   borderRadius:
                       BorderRadius.circular(AppDimensions.cardBorderRadius),
-                  border: Border.all(color: AppColors.border),
+                  border: Border.all(color: context.borderColor),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -191,8 +191,8 @@ class AnalyticsProgressScreen extends StatelessWidget {
                           gridData: FlGridData(
                             show: true,
                             drawVerticalLine: false,
-                            getDrawingHorizontalLine: (_) => const FlLine(
-                              color: AppColors.border,
+                            getDrawingHorizontalLine: (_) => FlLine(
+                              color: context.borderColor,
                               strokeWidth: 0.7,
                             ),
                           ),
@@ -268,7 +268,7 @@ class AnalyticsProgressScreen extends StatelessWidget {
     final weight = await showDialog<double>(
       context: context,
       builder: (dialogCtx) => AlertDialog(
-        backgroundColor: AppColors.surface,
+        backgroundColor: dialogCtx.surfaceColor,
         title: const Text('تسجيل الوزن الجديد'),
         content: TextField(
           controller: controller,

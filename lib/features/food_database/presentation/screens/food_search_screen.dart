@@ -35,7 +35,7 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: context.bgColor,
       appBar: AppBar(
         title: const Text('قاعدة بيانات الأكلات'),
         actions: [
@@ -86,9 +86,9 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
                             _searchController.clear();
                             cubit.onQueryChanged('');
                           },
-                          icon: const Icon(
+                          icon: Icon(
                             Icons.close_rounded,
-                            color: AppColors.textSecondary,
+                            color: context.textSecondaryColor,
                           ),
                         )
                       : null,
@@ -111,14 +111,16 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
                       selected: selected,
                       label: Text(category.labelAr),
                       selectedColor: AppColors.primary,
-                      backgroundColor: AppColors.surface,
+                      backgroundColor: context.surfaceColor,
+                      checkmarkColor: AppColors.onPrimary,
                       side: BorderSide(
-                        color: selected ? AppColors.primary : AppColors.border,
+                        color:
+                            selected ? AppColors.primary : context.borderColor,
                       ),
                       labelStyle: TextStyle(
                         color: selected
-                            ? AppColors.textPrimary
-                            : AppColors.textSecondary,
+                            ? AppColors.onPrimary
+                            : context.textSecondaryColor,
                         fontWeight:
                             selected ? FontWeight.w700 : FontWeight.w500,
                       ),
@@ -135,7 +137,7 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
                           'لا توجد نتائج مطابقة لبحثك.',
                           style:
                               Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                    color: AppColors.textSecondary,
+                                    color: context.textSecondaryColor,
                                   ),
                         ),
                       )
@@ -188,10 +190,10 @@ class _FoodItemCard extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: AppColors.surface,
+          color: context.surfaceColor,
           borderRadius: BorderRadius.circular(AppDimensions.cardBorderRadius),
           border: Border.all(
-            color: AppColors.border,
+            color: context.borderColor,
             width: AppDimensions.cardBorderWidth,
           ),
         ),
@@ -223,7 +225,7 @@ class _FoodItemCard extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: Theme.of(context).textTheme.titleSmall?.copyWith(
                           fontWeight: FontWeight.w700,
-                          color: AppColors.textPrimary,
+                          color: context.textPrimaryColor,
                         ),
                   ),
                   const SizedBox(height: 2),
@@ -233,7 +235,7 @@ class _FoodItemCard extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: AppColors.textSecondary,
+                          color: context.textSecondaryColor,
                         ),
                   ),
                 ],
@@ -265,15 +267,15 @@ class _FoodItemCard extends StatelessWidget {
                     isFav
                         ? Icons.favorite_rounded
                         : Icons.favorite_border_rounded,
-                    color: isFav ? AppColors.fats : AppColors.textSecondary,
+                    color: isFav ? AppColors.fats : context.textSecondaryColor,
                     size: 20,
                   ),
                 );
               },
             ),
-            const Icon(
+            Icon(
               Icons.chevron_left_rounded,
-              color: AppColors.textSecondary,
+              color: context.textSecondaryColor,
             ),
           ],
         ),

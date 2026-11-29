@@ -41,19 +41,19 @@ class CustomTextField extends StatelessWidget {
       validator: validator,
       onChanged: onChanged,
       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-            color: AppColors.textPrimary,
+            color: context.textPrimaryColor,
           ),
       decoration: InputDecoration(
         labelText: labelText,
         hintText: hintText,
         prefixIcon: prefixIcon != null
-            ? Icon(prefixIcon, color: AppColors.textSecondary, size: 20)
+            ? Icon(prefixIcon, color: context.textSecondaryColor, size: 20)
             : null,
         suffixIcon: suffixIcon,
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppDimensions.inputBorderRadius),
-          borderSide: const BorderSide(
-            color: AppColors.border,
+          borderSide: BorderSide(
+            color: context.borderColor,
             width: AppDimensions.cardBorderWidth,
           ),
         ),

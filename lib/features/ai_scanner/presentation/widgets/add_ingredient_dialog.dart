@@ -64,11 +64,11 @@ class _AddIngredientDialogState extends State<AddIngredientDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      backgroundColor: AppColors.surface,
+      backgroundColor: context.surfaceColor,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppDimensions.cardBorderRadius),
-        side: const BorderSide(
-          color: AppColors.border,
+        side: BorderSide(
+          color: context.borderColor,
           width: AppDimensions.cardBorderWidth,
         ),
       ),
@@ -76,7 +76,7 @@ class _AddIngredientDialogState extends State<AddIngredientDialog> {
         'إضافة مكون يدوياً',
         style: Theme.of(context).textTheme.titleMedium?.copyWith(
               fontWeight: FontWeight.w700,
-              color: AppColors.textPrimary,
+              color: context.textPrimaryColor,
             ),
       ),
       content: SingleChildScrollView(
@@ -154,9 +154,9 @@ class _AddIngredientDialogState extends State<AddIngredientDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text(
+          child: Text(
             'إلغاء',
-            style: TextStyle(color: AppColors.textSecondary),
+            style: TextStyle(color: context.textSecondaryColor),
           ),
         ),
         ElevatedButton(

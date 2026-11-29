@@ -19,7 +19,7 @@ class TdeeResultScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: context.bgColor,
       appBar: AppBar(title: const Text('خطتك الغذائية المخصصة')),
       body: Padding(
         padding: const EdgeInsets.all(AppDimensions.screenPadding),
@@ -30,7 +30,7 @@ class TdeeResultScreen extends StatelessWidget {
               width: double.infinity,
               padding: const EdgeInsets.all(22),
               decoration: BoxDecoration(
-                color: AppColors.surface,
+                color: context.surfaceColor,
                 borderRadius:
                     BorderRadius.circular(AppDimensions.cardBorderRadius),
                 border: Border.all(color: AppColors.primary, width: 1.5),
@@ -46,7 +46,7 @@ class TdeeResultScreen extends StatelessWidget {
                   Text(
                     'هدف السعرات اليومي',
                     style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                          color: AppColors.textSecondary,
+                          color: context.textSecondaryColor,
                         ),
                   ),
                   const SizedBox(height: 6),
@@ -62,7 +62,7 @@ class TdeeResultScreen extends StatelessWidget {
                     'معدل الأيض الأساسي (BMR): ${profile.bmr.round()} • الحرق اليومي: ${profile.tdee.round()}',
                     textAlign: TextAlign.center,
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: AppColors.textSecondary,
+                          color: context.textSecondaryColor,
                         ),
                   ),
                   const SizedBox(height: 18),

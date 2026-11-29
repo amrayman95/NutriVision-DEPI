@@ -20,14 +20,14 @@ class SmartAlternativesScreen extends StatelessWidget {
     return DefaultTabController(
       length: 3,
       child: Scaffold(
-        backgroundColor: AppColors.background,
+        backgroundColor: context.bgColor,
         appBar: AppBar(
           title: const Text('المساعد الذكي والبدائل'),
-          bottom: const TabBar(
+          bottom: TabBar(
             indicatorColor: AppColors.primary,
             labelColor: AppColors.primary,
-            unselectedLabelColor: AppColors.textSecondary,
-            tabs: [
+            unselectedLabelColor: context.textSecondaryColor,
+            tabs: const [
               Tab(text: 'آكل إيه دلوقتي؟'),
               Tab(text: 'البدائل الذكية'),
               Tab(text: 'المفضلة'),
@@ -73,7 +73,7 @@ class _MacroFitTab extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: AppColors.surface,
+                color: context.surfaceColor,
                 borderRadius:
                     BorderRadius.circular(AppDimensions.cardBorderRadius),
                 border: Border.all(color: AppColors.primary),
@@ -94,17 +94,17 @@ class _MacroFitTab extends StatelessWidget {
                           'متبقي لك اليوم: ${state.remainingCalories.round()} سعرة',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontWeight: FontWeight.w800,
-                            color: AppColors.textPrimary,
+                            color: context.textPrimaryColor,
                           ),
                         ),
                         Text(
                           'وعجز بروتين: ${state.remainingProteinGrams.round()} جم — اضغط على أي وجبة للتفاصيل:',
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: AppColors.textSecondary,
+                          style: TextStyle(
+                            color: context.textSecondaryColor,
                             fontSize: 12,
                           ),
                         ),
@@ -124,10 +124,10 @@ class _MacroFitTab extends StatelessWidget {
                 child: Container(
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
-                    color: AppColors.surface,
+                    color: context.surfaceColor,
                     borderRadius:
                         BorderRadius.circular(AppDimensions.cardBorderRadius),
-                    border: Border.all(color: AppColors.border),
+                    border: Border.all(color: context.borderColor),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -199,7 +199,7 @@ class _MacroFitTab extends StatelessWidget {
                                       : Icons.favorite_border_rounded,
                                   color: isFav
                                       ? AppColors.fats
-                                      : AppColors.textSecondary,
+                                      : context.textSecondaryColor,
                                   size: 20,
                                 ),
                               );
@@ -210,8 +210,8 @@ class _MacroFitTab extends StatelessWidget {
                       const SizedBox(height: 4),
                       Text(
                         rec.subtitleAr,
-                        style: const TextStyle(
-                          color: AppColors.textSecondary,
+                        style: TextStyle(
+                          color: context.textSecondaryColor,
                           fontSize: 12,
                         ),
                       ),
@@ -322,10 +322,10 @@ class _SmartSwapsTab extends StatelessWidget {
               child: Container(
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
-                  color: AppColors.surface,
+                  color: context.surfaceColor,
                   borderRadius:
                       BorderRadius.circular(AppDimensions.cardBorderRadius),
-                  border: Border.all(color: AppColors.border),
+                  border: Border.all(color: context.borderColor),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -377,8 +377,8 @@ class _SmartSwapsTab extends StatelessWidget {
                     const SizedBox(height: 4),
                     Text(
                       swap.reasonAr,
-                      style: const TextStyle(
-                        color: AppColors.textSecondary,
+                      style: TextStyle(
+                        color: context.textSecondaryColor,
                         fontSize: 12,
                       ),
                     ),
@@ -395,7 +395,7 @@ class _SmartSwapsTab extends StatelessWidget {
   void _showSideBySideSheet(BuildContext context, SmartSwapEntity swap) {
     showModalBottomSheet<void>(
       context: context,
-      backgroundColor: AppColors.background,
+      backgroundColor: context.bgColor,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(
@@ -445,10 +445,10 @@ class _SmartSwapsTab extends StatelessWidget {
                 width: double.infinity,
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: AppColors.surface,
+                  color: context.surfaceColor,
                   borderRadius:
                       BorderRadius.circular(AppDimensions.buttonBorderRadius),
-                  border: Border.all(color: AppColors.border),
+                  border: Border.all(color: context.borderColor),
                 ),
                 child: Text(
                   'توفير ${swap.caloriesSaved.round()} سعرة • دهون أقل بـ ${swap.fatsSaved.toStringAsFixed(1)} جم'
@@ -511,7 +511,7 @@ class _ComparisonColumn extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: context.surfaceColor,
         borderRadius: BorderRadius.circular(AppDimensions.cardBorderRadius),
         border: Border.all(color: accentColor, width: 1.3),
       ),
@@ -563,9 +563,9 @@ class _FavoritesTab extends StatelessWidget {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.favorite_border_rounded,
-                    color: AppColors.textSecondary,
+                    color: context.textSecondaryColor,
                     size: 54,
                   ),
                   const SizedBox(height: 12),
@@ -573,7 +573,7 @@ class _FavoritesTab extends StatelessWidget {
                     'قائمة المفضلة فارغة حالياً',
                     style: Theme.of(context).textTheme.titleMedium?.copyWith(
                           fontWeight: FontWeight.w700,
-                          color: AppColors.textPrimary,
+                          color: context.textPrimaryColor,
                         ),
                   ),
                   const SizedBox(height: 6),
@@ -581,7 +581,7 @@ class _FavoritesTab extends StatelessWidget {
                     'اضغط على علامة القلب ♥ بجانب أي وجبة في "آكل إيه دلوقتي؟" أو "الأطعمة" لحفظها هنا والوصول إليها بسرعة.',
                     textAlign: TextAlign.center,
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: AppColors.textSecondary,
+                          color: context.textSecondaryColor,
                         ),
                   ),
                 ],
@@ -609,10 +609,10 @@ class _FavoritesTab extends StatelessWidget {
               child: Container(
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
-                  color: AppColors.surface,
+                  color: context.surfaceColor,
                   borderRadius:
                       BorderRadius.circular(AppDimensions.cardBorderRadius),
-                  border: Border.all(color: AppColors.border),
+                  border: Border.all(color: context.borderColor),
                 ),
                 child: Row(
                   children: [
@@ -654,8 +654,8 @@ class _FavoritesTab extends StatelessWidget {
                             '${food.caloriesPer100g.round()} سعرة / 100 جم • اضغط للتفاصيل',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: AppColors.textSecondary,
+                            style: TextStyle(
+                              color: context.textSecondaryColor,
                               fontSize: 12,
                             ),
                           ),

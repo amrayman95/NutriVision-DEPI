@@ -72,10 +72,10 @@ class _IngredientReviewCardState extends State<IngredientReviewCard> {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: context.surfaceColor,
         borderRadius: BorderRadius.circular(AppDimensions.cardBorderRadius),
         border: Border.all(
-          color: AppColors.border,
+          color: context.borderColor,
           width: AppDimensions.cardBorderWidth,
         ),
       ),
@@ -92,14 +92,14 @@ class _IngredientReviewCardState extends State<IngredientReviewCard> {
                       item.nameAr,
                       style: Theme.of(context).textTheme.titleMedium?.copyWith(
                             fontWeight: FontWeight.w700,
-                            color: AppColors.textPrimary,
+                            color: context.textPrimaryColor,
                           ),
                     ),
                     if (item.nameEn != null && item.nameEn!.isNotEmpty)
                       Text(
                         item.nameEn!,
                         style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                              color: AppColors.textSecondary,
+                              color: context.textSecondaryColor,
                             ),
                       ),
                   ],
@@ -129,9 +129,9 @@ class _IngredientReviewCardState extends State<IngredientReviewCard> {
                 key: Key('remove_ingredient_${item.id}'),
                 onPressed: widget.onRemove,
                 tooltip: 'حذف المكون',
-                icon: const Icon(
+                icon: Icon(
                   Icons.delete_outline_rounded,
-                  color: AppColors.textSecondary,
+                  color: context.textSecondaryColor,
                   size: 20,
                 ),
               ),
@@ -144,7 +144,7 @@ class _IngredientReviewCardState extends State<IngredientReviewCard> {
               Text(
                 'الوزن:',
                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: AppColors.textSecondary,
+                      color: context.textSecondaryColor,
                       fontWeight: FontWeight.w600,
                     ),
               ),
@@ -168,14 +168,14 @@ class _IngredientReviewCardState extends State<IngredientReviewCard> {
                     FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d{0,1}')),
                   ],
                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: AppColors.textPrimary,
+                        color: context.textPrimaryColor,
                         fontWeight: FontWeight.w700,
                       ),
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                     isDense: true,
                     suffixText: 'جم',
                     suffixStyle: TextStyle(
-                      color: AppColors.textSecondary,
+                      color: context.textSecondaryColor,
                       fontSize: 12,
                     ),
                   ),
@@ -249,17 +249,17 @@ class _StepButton extends StatelessWidget {
         width: 38,
         height: 38,
         decoration: BoxDecoration(
-          color: AppColors.background,
+          color: context.bgColor,
           borderRadius: BorderRadius.circular(AppDimensions.buttonBorderRadius),
           border: Border.all(
-            color: AppColors.border,
+            color: context.borderColor,
             width: AppDimensions.cardBorderWidth,
           ),
         ),
         child: Icon(
           icon,
           size: 18,
-          color: AppColors.textPrimary,
+          color: context.textPrimaryColor,
         ),
       ),
     );
@@ -282,7 +282,7 @@ class _IngredientMacroTag extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
       decoration: BoxDecoration(
-        color: AppColors.background,
+        color: context.bgColor,
         borderRadius: BorderRadius.circular(AppDimensions.buttonBorderRadius),
         border: Border.all(
           color: color.withValues(alpha: 0.45),
@@ -307,7 +307,7 @@ class _IngredientMacroTag extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    color: AppColors.textPrimary,
+                    color: context.textPrimaryColor,
                     fontWeight: FontWeight.w600,
                   ),
             ),

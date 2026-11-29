@@ -32,7 +32,7 @@ class AnalyzingLoadingOverlay extends StatelessWidget {
             fit: BoxFit.cover,
           )
         else
-          const ColoredBox(color: AppColors.background),
+          ColoredBox(color: context.bgColor),
         ScanningFrameOverlay(
           mode: mode,
           isAnimating: true,
@@ -45,11 +45,11 @@ class AnalyzingLoadingOverlay extends StatelessWidget {
               width: double.infinity,
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: AppColors.surface.withValues(alpha: 0.95),
+                color: context.surfaceColor.withValues(alpha: 0.95),
                 borderRadius:
                     BorderRadius.circular(AppDimensions.cardBorderRadius),
                 border: Border.all(
-                  color: AppColors.border,
+                  color: context.borderColor,
                   width: AppDimensions.cardBorderWidth,
                 ),
               ),
@@ -76,7 +76,7 @@ class AnalyzingLoadingOverlay extends StatelessWidget {
                           style:
                               Theme.of(context).textTheme.titleSmall?.copyWith(
                                     fontWeight: FontWeight.w700,
-                                    color: AppColors.textPrimary,
+                                    color: context.textPrimaryColor,
                                   ),
                         ),
                         const SizedBox(height: 2),
@@ -84,7 +84,7 @@ class AnalyzingLoadingOverlay extends StatelessWidget {
                           statusMessage,
                           style:
                               Theme.of(context).textTheme.bodySmall?.copyWith(
-                                    color: AppColors.textSecondary,
+                                    color: context.textSecondaryColor,
                                   ),
                         ),
                       ],

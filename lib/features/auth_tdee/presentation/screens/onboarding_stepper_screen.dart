@@ -27,7 +27,7 @@ class _OnboardingStepperScreenState extends State<OnboardingStepperScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: context.bgColor,
       appBar: AppBar(
         title: Text('إعداد خطتك الغذائية (${_step + 1}/3)'),
       ),
@@ -47,7 +47,7 @@ class _OnboardingStepperScreenState extends State<OnboardingStepperScreen> {
                   child: LinearProgressIndicator(
                     value: (_step + 1) / 3,
                     minHeight: 8,
-                    backgroundColor: AppColors.surface,
+                    backgroundColor: context.surfaceColor,
                     color: AppColors.primary,
                   ),
                 ),
@@ -290,10 +290,10 @@ class _SelectableCard extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
         decoration: BoxDecoration(
-          color: isSelected ? AppColors.primaryGlow : AppColors.surface,
+          color: isSelected ? AppColors.primaryGlow : context.surfaceColor,
           borderRadius: BorderRadius.circular(AppDimensions.cardBorderRadius),
           border: Border.all(
-            color: isSelected ? AppColors.primary : AppColors.border,
+            color: isSelected ? AppColors.primary : context.borderColor,
             width: isSelected ? 1.5 : AppDimensions.cardBorderWidth,
           ),
         ),
@@ -301,7 +301,8 @@ class _SelectableCard extends StatelessWidget {
           children: [
             Icon(
               icon,
-              color: isSelected ? AppColors.primary : AppColors.textSecondary,
+              color:
+                  isSelected ? AppColors.primary : context.textSecondaryColor,
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -310,7 +311,7 @@ class _SelectableCard extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                      color: AppColors.textPrimary,
+                      color: context.textPrimaryColor,
                       fontWeight: FontWeight.w700,
                     ),
               ),
@@ -350,9 +351,9 @@ class _SliderCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: context.surfaceColor,
         borderRadius: BorderRadius.circular(AppDimensions.cardBorderRadius),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: context.borderColor),
       ),
       child: Column(
         children: [
@@ -362,7 +363,7 @@ class _SliderCard extends StatelessWidget {
               Text(
                 title,
                 style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                      color: AppColors.textSecondary,
+                      color: context.textSecondaryColor,
                     ),
               ),
               Text(
@@ -379,7 +380,7 @@ class _SliderCard extends StatelessWidget {
             min: min,
             max: max,
             activeColor: AppColors.primary,
-            inactiveColor: AppColors.border,
+            inactiveColor: context.borderColor,
             onChanged: onChanged,
           ),
         ],

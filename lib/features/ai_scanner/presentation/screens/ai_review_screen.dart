@@ -32,7 +32,7 @@ class AiReviewScreen extends StatelessWidget {
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      backgroundColor: AppColors.background,
+      backgroundColor: context.bgColor,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(
           top: Radius.circular(AppDimensions.cardBorderRadius),
@@ -80,7 +80,7 @@ class AiReviewScreen extends StatelessWidget {
                 width: 44,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: AppColors.border,
+                  color: context.borderColor,
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
@@ -112,7 +112,7 @@ class AiReviewScreen extends StatelessWidget {
                               .headlineSmall
                               ?.copyWith(
                                 fontWeight: FontWeight.w800,
-                                color: AppColors.textPrimary,
+                                color: context.textPrimaryColor,
                               ),
                         ),
                       ),
@@ -123,18 +123,18 @@ class AiReviewScreen extends StatelessWidget {
                             vertical: 4,
                           ),
                           decoration: BoxDecoration(
-                            color: AppColors.surface,
+                            color: context.surfaceColor,
                             borderRadius: BorderRadius.circular(
                               AppDimensions.buttonBorderRadius,
                             ),
-                            border: Border.all(color: AppColors.border),
+                            border: Border.all(color: context.borderColor),
                           ),
                           child: Text(
                             meal.barcode!,
                             style: Theme.of(context)
                                 .textTheme
                                 .labelSmall
-                                ?.copyWith(color: AppColors.textSecondary),
+                                ?.copyWith(color: context.textSecondaryColor),
                           ),
                         ),
                     ],
@@ -153,7 +153,7 @@ class AiReviewScreen extends StatelessWidget {
                           style:
                               Theme.of(context).textTheme.titleMedium?.copyWith(
                                     fontWeight: FontWeight.w700,
-                                    color: AppColors.textPrimary,
+                                    color: context.textPrimaryColor,
                                   ),
                         ),
                       ),
@@ -165,7 +165,7 @@ class AiReviewScreen extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                           style:
                               Theme.of(context).textTheme.bodySmall?.copyWith(
-                                    color: AppColors.textSecondary,
+                                    color: context.textSecondaryColor,
                                   ),
                         ),
                       ),
@@ -176,17 +176,17 @@ class AiReviewScreen extends StatelessWidget {
                     Container(
                       padding: const EdgeInsets.all(20),
                       decoration: BoxDecoration(
-                        color: AppColors.surface,
+                        color: context.surfaceColor,
                         borderRadius: BorderRadius.circular(
                           AppDimensions.cardBorderRadius,
                         ),
-                        border: Border.all(color: AppColors.border),
+                        border: Border.all(color: context.borderColor),
                       ),
                       child: Column(
                         children: [
-                          const Icon(
+                          Icon(
                             Icons.restaurant_menu_rounded,
-                            color: AppColors.textSecondary,
+                            color: context.textSecondaryColor,
                             size: 32,
                           ),
                           const SizedBox(height: 8),
@@ -196,7 +196,7 @@ class AiReviewScreen extends StatelessWidget {
                             style: Theme.of(context)
                                 .textTheme
                                 .bodyMedium
-                                ?.copyWith(color: AppColors.textSecondary),
+                                ?.copyWith(color: context.textSecondaryColor),
                           ),
                         ],
                       ),
@@ -232,11 +232,11 @@ class AiReviewScreen extends StatelessWidget {
                 AppDimensions.screenPadding,
                 AppDimensions.screenPadding,
               ),
-              decoration: const BoxDecoration(
-                color: AppColors.background,
+              decoration: BoxDecoration(
+                color: context.bgColor,
                 border: Border(
                   top: BorderSide(
-                    color: AppColors.border,
+                    color: context.borderColor,
                     width: AppDimensions.cardBorderWidth,
                   ),
                 ),
@@ -262,13 +262,13 @@ class AiReviewScreen extends StatelessWidget {
 
         if (isBottomSheet) {
           return Material(
-            color: AppColors.background,
+            color: context.bgColor,
             child: body,
           );
         }
 
         return Scaffold(
-          backgroundColor: AppColors.background,
+          backgroundColor: context.bgColor,
           appBar: AppBar(
             title: const Text('مراجعة نتائج التحليل'),
           ),
@@ -312,10 +312,10 @@ class _MealHeaderImage extends StatelessWidget {
         height: 190,
         width: double.infinity,
         decoration: BoxDecoration(
-          color: AppColors.surface,
+          color: context.surfaceColor,
           borderRadius: BorderRadius.circular(AppDimensions.cardBorderRadius),
           border: Border.all(
-            color: AppColors.border,
+            color: context.borderColor,
             width: AppDimensions.cardBorderWidth,
           ),
         ),
@@ -333,7 +333,7 @@ class _PlaceholderBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      color: AppColors.surface,
+      color: context.surfaceColor,
       alignment: Alignment.center,
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -351,7 +351,7 @@ class _PlaceholderBanner extends StatelessWidget {
                 ? 'منتج مسجل بالباركود'
                 : 'صورة الوجبة الملتقطة',
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: AppColors.textSecondary,
+                  color: context.textSecondaryColor,
                 ),
           ),
         ],
@@ -386,9 +386,9 @@ class _DemoModeBanner extends StatelessWidget {
           const SizedBox(width: 8),
           Expanded(
             child: Text(
-              'وضع المعاينة التجريبي: اضغط أيقونة المفتاح بالأعلى لإدخال Gemini API Key وتفعيل التحليل الحقيقي.',
+              'وضع المعاينة التجريبي: الخدمة غير متصلة حالياً بمشروع Firebase، يرجى التحقق من التهيئة.',
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: AppColors.textPrimary,
+                    color: context.textPrimaryColor,
                   ),
             ),
           ),

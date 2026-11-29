@@ -18,10 +18,10 @@ class MacrosSummaryBar extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: context.surfaceColor,
         borderRadius: BorderRadius.circular(AppDimensions.cardBorderRadius),
         border: Border.all(
-          color: AppColors.border,
+          color: context.borderColor,
           width: AppDimensions.cardBorderWidth,
         ),
       ),
@@ -36,7 +36,7 @@ class MacrosSummaryBar extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: AppColors.textSecondary,
+                        color: context.textSecondaryColor,
                         fontWeight: FontWeight.w600,
                       ),
                 ),
@@ -136,7 +136,7 @@ class _MacroChip extends StatelessWidget {
           Text(
             '${grams.toStringAsFixed(1)} جم',
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: AppColors.textPrimary,
+                  color: context.textPrimaryColor,
                   fontWeight: FontWeight.w700,
                 ),
           ),

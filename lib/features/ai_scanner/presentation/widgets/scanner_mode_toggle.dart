@@ -22,10 +22,10 @@ class ScannerModeToggle extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: context.surfaceColor,
         borderRadius: BorderRadius.circular(AppDimensions.cardBorderRadius),
         border: Border.all(
-          color: AppColors.border,
+          color: context.borderColor,
           width: AppDimensions.cardBorderWidth,
         ),
       ),
@@ -93,8 +93,9 @@ class _ToggleSegment extends StatelessWidget {
             Icon(
               icon,
               size: 18,
-              color:
-                  isSelected ? AppColors.textPrimary : AppColors.textSecondary,
+              color: isSelected
+                  ? AppColors.onPrimary
+                  : context.textSecondaryColor,
             ),
             const SizedBox(width: 6),
             Flexible(
@@ -105,8 +106,8 @@ class _ToggleSegment extends StatelessWidget {
                 style: Theme.of(context).textTheme.labelLarge?.copyWith(
                       fontWeight: FontWeight.w700,
                       color: isSelected
-                          ? AppColors.textPrimary
-                          : AppColors.textSecondary,
+                          ? AppColors.onPrimary
+                          : context.textSecondaryColor,
                     ),
               ),
             ),

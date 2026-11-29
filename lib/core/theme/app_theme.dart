@@ -4,49 +4,97 @@ import 'package:google_fonts/google_fonts.dart';
 import 'app_colors.dart';
 import 'app_dimensions.dart';
 
-/// Modern Dark Mode theme using Cairo font & Arabic RTL defaults.
+/// Unified Light & Dark Mode themes using Cairo font & Arabic RTL defaults.
 abstract final class AppTheme {
-  static ThemeData get darkTheme {
+  static ThemeData get darkTheme => _buildTheme(
+        brightness: Brightness.dark,
+        background: AppColors.background,
+        surface: AppColors.surface,
+        border: AppColors.border,
+        textPrimary: AppColors.textPrimary,
+        textSecondary: AppColors.textSecondary,
+      );
+
+  static ThemeData get lightTheme => _buildTheme(
+        brightness: Brightness.light,
+        background: AppColors.lightBackground,
+        surface: AppColors.lightSurface,
+        border: AppColors.lightBorder,
+        textPrimary: AppColors.lightTextPrimary,
+        textSecondary: AppColors.lightTextSecondary,
+      );
+
+  static ThemeData _buildTheme({
+    required Brightness brightness,
+    required Color background,
+    required Color surface,
+    required Color border,
+    required Color textPrimary,
+    required Color textSecondary,
+  }) {
+    final isDark = brightness == Brightness.dark;
+    final colorScheme = isDark
+        ? ColorScheme.dark(
+            primary: AppColors.primary,
+            onPrimary: AppColors.onPrimary,
+            surface: surface,
+            onSurface: textPrimary,
+            error: AppColors.fats,
+            onError: AppColors.onPrimary,
+            outline: border,
+          )
+        : ColorScheme.light(
+            primary: AppColors.primary,
+            onPrimary: AppColors.onPrimary,
+            surface: surface,
+            onSurface: textPrimary,
+            error: AppColors.fats,
+            onError: AppColors.onPrimary,
+            outline: border,
+          );
+
     final base = ThemeData(
       useMaterial3: true,
-      brightness: Brightness.dark,
-      scaffoldBackgroundColor: AppColors.background,
-      colorScheme: const ColorScheme.dark(
-        primary: AppColors.primary,
-        onPrimary: AppColors.textPrimary,
-        surface: AppColors.surface,
-        onSurface: AppColors.textPrimary,
-        error: AppColors.fats,
-        onError: AppColors.textPrimary,
-        outline: AppColors.border,
-      ),
+      brightness: brightness,
+      scaffoldBackgroundColor: background,
+      colorScheme: colorScheme,
     );
 
     final cairoTextTheme = GoogleFonts.cairoTextTheme(base.textTheme).apply(
-      bodyColor: AppColors.textPrimary,
-      displayColor: AppColors.textPrimary,
+      bodyColor: textPrimary,
+      displayColor: textPrimary,
     );
 
     return base.copyWith(
       textTheme: cairoTextTheme,
       appBarTheme: AppBarTheme(
-        backgroundColor: AppColors.background,
-        foregroundColor: AppColors.textPrimary,
+        backgroundColor: background,
+        foregroundColor: textPrimary,
         elevation: 0,
         centerTitle: true,
         titleTextStyle: cairoTextTheme.titleLarge?.copyWith(
           fontWeight: FontWeight.w700,
-          color: AppColors.textPrimary,
+          color: textPrimary,
         ),
       ),
       cardTheme: CardThemeData(
-        color: AppColors.surface,
+        color: surface,
         elevation: 0,
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppDimensions.cardBorderRadius),
-          side: const BorderSide(
-            color: AppColors.border,
+          side: BorderSide(
+            color: border,
+            width: AppDimensions.cardBorderWidth,
+          ),
+        ),
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppDimensions.cardBorderRadius),
+          side: BorderSide(
+            color: border,
             width: AppDimensions.cardBorderWidth,
           ),
         ),
@@ -54,9 +102,9 @@ abstract final class AppTheme {
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
           backgroundColor: AppColors.primary,
-          foregroundColor: AppColors.textPrimary,
-          disabledBackgroundColor: AppColors.border,
-          disabledForegroundColor: AppColors.textSecondary,
+          foregroundColor: AppColors.onPrimary,
+          disabledBackgroundColor: border,
+          disabledForegroundColor: textSecondary,
           minimumSize: const Size(double.infinity, AppDimensions.buttonHeight),
           shape: RoundedRectangleBorder(
             borderRadius:
@@ -70,10 +118,10 @@ abstract final class AppTheme {
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          foregroundColor: AppColors.textPrimary,
+          foregroundColor: textPrimary,
           minimumSize: const Size(0, AppDimensions.buttonHeight),
-          side: const BorderSide(
-            color: AppColors.border,
+          side: BorderSide(
+            color: border,
             width: AppDimensions.cardBorderWidth,
           ),
           shape: RoundedRectangleBorder(
@@ -87,26 +135,22 @@ abstract final class AppTheme {
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: AppColors.surface,
+        fillColor: surface,
         contentPadding:
             const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-        hintStyle: cairoTextTheme.bodyMedium?.copyWith(
-          color: AppColors.textSecondary,
-        ),
-        labelStyle: cairoTextTheme.bodyMedium?.copyWith(
-          color: AppColors.textSecondary,
-        ),
+        hintStyle: cairoTextTheme.bodyMedium?.copyWith(color: textSecondary),
+        labelStyle: cairoTextTheme.bodyMedium?.copyWith(color: textSecondary),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppDimensions.inputBorderRadius),
-          borderSide: const BorderSide(
-            color: AppColors.border,
+          borderSide: BorderSide(
+            color: border,
             width: AppDimensions.cardBorderWidth,
           ),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppDimensions.inputBorderRadius),
-          borderSide: const BorderSide(
-            color: AppColors.border,
+          borderSide: BorderSide(
+            color: border,
             width: AppDimensions.cardBorderWidth,
           ),
         ),
@@ -119,30 +163,30 @@ abstract final class AppTheme {
         ),
       ),
       navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: AppColors.surface,
+        backgroundColor: surface,
         indicatorColor: AppColors.primaryGlow,
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
           final selected = states.contains(WidgetState.selected);
           return cairoTextTheme.labelSmall?.copyWith(
-            color: selected ? AppColors.primary : AppColors.textSecondary,
+            color: selected ? AppColors.primary : textSecondary,
             fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
           );
         }),
         iconTheme: WidgetStateProperty.resolveWith((states) {
           final selected = states.contains(WidgetState.selected);
           return IconThemeData(
-            color: selected ? AppColors.primary : AppColors.textSecondary,
+            color: selected ? AppColors.primary : textSecondary,
           );
         }),
       ),
       snackBarTheme: SnackBarThemeData(
-        backgroundColor: AppColors.surface,
+        backgroundColor: surface,
         contentTextStyle: cairoTextTheme.bodyMedium?.copyWith(
-          color: AppColors.textPrimary,
+          color: textPrimary,
         ),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppDimensions.buttonBorderRadius),
-          side: const BorderSide(color: AppColors.border),
+          side: BorderSide(color: border),
         ),
         behavior: SnackBarBehavior.floating,
       ),

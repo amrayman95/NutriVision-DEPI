@@ -5,6 +5,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_dimensions.dart';
 import '../../../../core/widgets/custom_primary_button.dart';
 import '../../../../core/widgets/macro_badge.dart';
+import '../../../../core/widgets/theme_mode_selector.dart';
 import '../../domain/entities/user_profile_entity.dart';
 import '../cubit/auth_cubit.dart';
 import '../cubit/tdee_calculator_cubit.dart';
@@ -15,7 +16,7 @@ class UserProfileScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: context.bgColor,
       appBar: AppBar(
         title: const Text('الملف الشخصي والأهداف'),
         actions: [
@@ -40,10 +41,10 @@ class UserProfileScreen extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: AppColors.surface,
+                  color: context.surfaceColor,
                   borderRadius:
                       BorderRadius.circular(AppDimensions.cardBorderRadius),
-                  border: Border.all(color: AppColors.border),
+                  border: Border.all(color: context.borderColor),
                 ),
                 child: Column(
                   children: [
@@ -69,7 +70,7 @@ class UserProfileScreen extends StatelessWidget {
                     Text(
                       profile.email,
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: AppColors.textSecondary,
+                            color: context.textSecondaryColor,
                           ),
                     ),
                     const SizedBox(height: 14),
@@ -118,10 +119,10 @@ class UserProfileScreen extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
-                  color: AppColors.surface,
+                  color: context.surfaceColor,
                   borderRadius:
                       BorderRadius.circular(AppDimensions.cardBorderRadius),
-                  border: Border.all(color: AppColors.border),
+                  border: Border.all(color: context.borderColor),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -159,6 +160,11 @@ class UserProfileScreen extends StatelessWidget {
                             label: Text(goal.labelAr),
                             selected: profile.goal == goal,
                             selectedColor: AppColors.primary,
+                            labelStyle: TextStyle(
+                              color: profile.goal == goal
+                                  ? AppColors.onPrimary
+                                  : context.textPrimaryColor,
+                            ),
                             onSelected: (_) => cubit.updateInputs(goal: goal),
                           ),
                       ],
@@ -168,7 +174,7 @@ class UserProfileScreen extends StatelessWidget {
                     const SizedBox(height: 8),
                     DropdownButtonFormField<ActivityLevel>(
                       initialValue: profile.activityLevel,
-                      dropdownColor: AppColors.surface,
+                      dropdownColor: context.surfaceColor,
                       items: [
                         for (final level in ActivityLevel.values)
                           DropdownMenuItem(
@@ -180,6 +186,37 @@ class UserProfileScreen extends StatelessWidget {
                         if (v != null) cubit.updateInputs(activityLevel: v);
                       },
                     ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 14),
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: context.surfaceColor,
+                  borderRadius:
+                      BorderRadius.circular(AppDimensions.cardBorderRadius),
+                  border: Border.all(color: context.borderColor),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'مظهر التطبيق',
+                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w700,
+                            color: context.textPrimaryColor,
+                          ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'اختر الوضع التلقائي (حسب النظام)، الفاتح، أو الداكن',
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            color: context.textSecondaryColor,
+                          ),
+                    ),
+                    const SizedBox(height: 12),
+                    const ThemeModeSelector(),
                   ],
                 ),
               ),

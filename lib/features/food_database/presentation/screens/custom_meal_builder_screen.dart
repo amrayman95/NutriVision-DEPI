@@ -39,13 +39,13 @@ class _CustomMealBuilderScreenState extends State<CustomMealBuilderScreen> {
   Future<void> _pickAndAddComponent() async {
     final selected = await showModalBottomSheet<FoodItemEntity>(
       context: context,
-      backgroundColor: AppColors.surface,
+      backgroundColor: context.surfaceColor,
       builder: (sheetCtx) {
         final foods = EgyptianFoodLocalDataSource.builtInFoods;
         return ListView.separated(
           padding: const EdgeInsets.all(AppDimensions.screenPadding),
           itemCount: foods.length,
-          separatorBuilder: (_, _) => const Divider(color: AppColors.border),
+          separatorBuilder: (_, _) => Divider(color: sheetCtx.borderColor),
           itemBuilder: (_, idx) {
             final food = foods[idx];
             return ListTile(
@@ -68,7 +68,7 @@ class _CustomMealBuilderScreenState extends State<CustomMealBuilderScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: context.bgColor,
       appBar: AppBar(title: const Text('تكوين وجبة مجمعة')),
       body: Column(
         children: [
@@ -85,10 +85,10 @@ class _CustomMealBuilderScreenState extends State<CustomMealBuilderScreen> {
                 Container(
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
-                    color: AppColors.surface,
+                    color: context.surfaceColor,
                     borderRadius:
                         BorderRadius.circular(AppDimensions.cardBorderRadius),
-                    border: Border.all(color: AppColors.border),
+                    border: Border.all(color: context.borderColor),
                   ),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -110,11 +110,11 @@ class _CustomMealBuilderScreenState extends State<CustomMealBuilderScreen> {
                   Container(
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: AppColors.surface,
+                      color: context.surfaceColor,
                       borderRadius: BorderRadius.circular(
                         AppDimensions.cardBorderRadius,
                       ),
-                      border: Border.all(color: AppColors.border),
+                      border: Border.all(color: context.borderColor),
                     ),
                     child: Row(
                       children: [
@@ -132,8 +132,8 @@ class _CustomMealBuilderScreenState extends State<CustomMealBuilderScreen> {
                               ),
                               Text(
                                 '${_components[i].grams.round()} جم • ${(_components[i].food.caloriesPer100g * _components[i].grams / 100).round()} سعرة',
-                                style: const TextStyle(
-                                  color: AppColors.textSecondary,
+                                style: TextStyle(
+                                  color: context.textSecondaryColor,
                                   fontSize: 12,
                                 ),
                               ),

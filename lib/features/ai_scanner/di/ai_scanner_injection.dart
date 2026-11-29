@@ -17,17 +17,17 @@ abstract final class AiScannerInjection {
   static AiScannerCubit createCubit({
     AppConfig config = const AppConfig(),
     Dio? dio,
-    String Function()? apiKeyProvider,
+    GeminiVisionRemoteDataSource? geminiDataSource,
     ImageCompressionService compressionService =
         const DartImageCompressionService(),
   }) {
     final sharedDio = dio ?? DioClient().dio;
 
-    final geminiDataSource = GeminiVisionRemoteDataSourceImpl(
-      dio: sharedDio,
-      config: config,
-      apiKeyProvider: apiKeyProvider,
-    );
+    final resolvedGeminiDataSource = geminiDataSource ??
+        GeminiVisionRemoteDataSourceImpl(
+          dio: sharedDio,
+          config: config,
+        );
 
     final openFoodFactsDataSource = OpenFoodFactsRemoteDataSourceImpl(
       dio: sharedDio,
@@ -36,7 +36,7 @@ abstract final class AiScannerInjection {
 
     final AiScannerRepository repository = AiScannerRepositoryImpl(
       compressionService: compressionService,
-      geminiDataSource: geminiDataSource,
+      geminiDataSource: resolvedGeminiDataSource,
       openFoodFactsDataSource: openFoodFactsDataSource,
       config: config,
     );

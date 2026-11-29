@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../features/ai_scanner/data/datasources/gemini_vision_remote_datasource.dart';
 import '../../features/ai_scanner/di/ai_scanner_injection.dart';
 import '../../features/ai_scanner/presentation/cubit/ai_scanner_cubit.dart';
 import '../../features/auth_tdee/data/repositories/user_profile_repository.dart';
@@ -19,8 +20,8 @@ import '../config/app_config.dart';
 import '../network/dio_client.dart';
 import '../services/firebase_auth_service.dart';
 import '../services/firestore_sync_service.dart';
-import '../services/gemini_api_key_service.dart';
 import '../services/local_storage_service.dart';
+import '../theme/theme_cubit.dart';
 
 /// Root Dependency Injection & Cross-Module Synchronization container.
 class AppProviders extends StatelessWidget {
@@ -30,12 +31,14 @@ class AppProviders extends StatelessWidget {
     required this.authGateway,
     required this.cloudSync,
     required this.child,
+    this.geminiDataSource,
     this.config = const AppConfig(),
   });
 
   final LocalStorageService storage;
   final AuthGateway authGateway;
   final CloudSyncService cloudSync;
+  final GeminiVisionRemoteDataSource? geminiDataSource;
   final AppConfig config;
   final Widget child;
 
@@ -43,7 +46,6 @@ class AppProviders extends StatelessWidget {
   Widget build(BuildContext context) {
     final dio = DioClient().dio;
     String? currentUid() => authGateway.currentUser?.uid;
-    final keyService = GeminiApiKeyService(storage, config: config);
 
     final profileRepo = UserProfileRepository(
       storage: storage,
@@ -65,26 +67,27 @@ class AppProviders extends StatelessWidget {
       uidProvider: currentUid,
     );
 
-    return RepositoryProvider<GeminiApiKeyService>.value(
-      value: keyService,
-      child: MultiBlocProvider(
-        providers: [
-          BlocProvider<AuthCubit>(
-            create: (_) => AuthCubit(
-              repository: profileRepo,
-              authGateway: authGateway,
-            )..checkSession(),
+    return MultiBlocProvider(
+      providers: [
+        BlocProvider<ThemeCubit>(
+          create: (_) => ThemeCubit(storage),
+        ),
+        BlocProvider<AuthCubit>(
+          create: (_) => AuthCubit(
+            repository: profileRepo,
+            authGateway: authGateway,
+          )..checkSession(),
+        ),
+        BlocProvider<TdeeCalculatorCubit>(
+          create: (_) => TdeeCalculatorCubit(repository: profileRepo),
+        ),
+        BlocProvider<AiScannerCubit>(
+          create: (_) => AiScannerInjection.createCubit(
+            config: config,
+            dio: dio,
+            geminiDataSource: geminiDataSource,
           ),
-          BlocProvider<TdeeCalculatorCubit>(
-            create: (_) => TdeeCalculatorCubit(repository: profileRepo),
-          ),
-          BlocProvider<AiScannerCubit>(
-            create: (_) => AiScannerInjection.createCubit(
-              config: config,
-              dio: dio,
-              apiKeyProvider: () => keyService.apiKey,
-            ),
-          ),
+        ),
         BlocProvider<FoodSearchCubit>(
           create: (_) => FoodSearchCubit(dataSource: foodDataSource),
         ),
@@ -115,7 +118,6 @@ class AppProviders extends StatelessWidget {
         ),
       ],
       child: _CrossModuleSyncListener(child: child),
-    ),
     );
   }
 }

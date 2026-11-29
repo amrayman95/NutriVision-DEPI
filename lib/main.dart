@@ -8,6 +8,9 @@ import 'core/services/firebase_auth_service.dart';
 import 'core/services/firestore_sync_service.dart';
 import 'core/services/local_storage_service.dart';
 import 'core/theme/app_theme.dart';
+import 'core/theme/theme_cubit.dart';
+import 'features/ai_scanner/data/datasources/firebase_ai_vision_remote_datasource.dart';
+import 'features/ai_scanner/data/datasources/gemini_vision_remote_datasource.dart';
 import 'features/auth_tdee/presentation/cubit/auth_cubit.dart';
 import 'features/auth_tdee/presentation/screens/login_screen.dart';
 import 'features/auth_tdee/presentation/screens/onboarding_stepper_screen.dart';
@@ -38,6 +41,8 @@ Future<void> main() async {
       cloudSync: firebaseReady
           ? FirestoreCloudSyncService()
           : const NoOpCloudSyncService(),
+      geminiDataSource:
+          firebaseReady ? const FirebaseAiVisionRemoteDataSource() : null,
     ),
   );
 }
@@ -48,12 +53,14 @@ class NutriVisionApp extends StatelessWidget {
     required this.storage,
     this.authGateway,
     this.cloudSync,
+    this.geminiDataSource,
     this.skipSplash = false,
   });
 
   final LocalStorageService storage;
   final AuthGateway? authGateway;
   final CloudSyncService? cloudSync;
+  final GeminiVisionRemoteDataSource? geminiDataSource;
   final bool skipSplash;
 
   @override
@@ -62,18 +69,25 @@ class NutriVisionApp extends StatelessWidget {
       storage: storage,
       authGateway: authGateway ?? LocalFallbackAuthGateway(),
       cloudSync: cloudSync ?? const NoOpCloudSyncService(),
-      child: MaterialApp(
-        title: 'NutriVision',
-        debugShowCheckedModeBanner: false,
-        locale: const Locale('ar'),
-        supportedLocales: const [Locale('ar')],
-        localizationsDelegates: const [
-          GlobalMaterialLocalizations.delegate,
-          GlobalWidgetsLocalizations.delegate,
-          GlobalCupertinoLocalizations.delegate,
-        ],
-        theme: AppTheme.darkTheme,
-        home: _AppEntryGate(skipSplash: skipSplash),
+      geminiDataSource: geminiDataSource,
+      child: BlocBuilder<ThemeCubit, ThemeMode>(
+        builder: (context, themeMode) {
+          return MaterialApp(
+            title: 'NutriVision',
+            debugShowCheckedModeBanner: false,
+            locale: const Locale('ar'),
+            supportedLocales: const [Locale('ar')],
+            localizationsDelegates: const [
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
+            theme: AppTheme.lightTheme,
+            darkTheme: AppTheme.darkTheme,
+            themeMode: themeMode,
+            home: _AppEntryGate(skipSplash: skipSplash),
+          );
+        },
       ),
     );
   }

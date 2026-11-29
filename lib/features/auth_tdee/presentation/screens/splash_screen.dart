@@ -40,7 +40,7 @@ class _SplashScreenState extends State<SplashScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: context.bgColor,
       body: Center(
         child: FadeTransition(
           opacity: _controller,
@@ -75,14 +75,14 @@ class _SplashScreenState extends State<SplashScreen>
                 'NutriVision',
                 style: Theme.of(context).textTheme.headlineMedium?.copyWith(
                       fontWeight: FontWeight.w800,
-                      color: AppColors.textPrimary,
+                      color: context.textPrimaryColor,
                     ),
               ),
               const SizedBox(height: 6),
               Text(
                 'مساعد التغذية الذكي بالذكاء الاصطناعي',
                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: AppColors.textSecondary,
+                      color: context.textSecondaryColor,
                     ),
               ),
             ],

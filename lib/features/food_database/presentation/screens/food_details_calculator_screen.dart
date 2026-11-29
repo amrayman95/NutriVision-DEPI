@@ -64,7 +64,7 @@ class _FoodDetailsCalculatorScreenState
         initialGrams: widget.initialGrams,
       ),
       child: Scaffold(
-        backgroundColor: AppColors.background,
+        backgroundColor: context.bgColor,
         appBar: AppBar(
           title: Text(
             displayTitle,
@@ -82,7 +82,8 @@ class _FoodDetailsCalculatorScreenState
                     isFav
                         ? Icons.favorite_rounded
                         : Icons.favorite_border_rounded,
-                    color: isFav ? AppColors.fats : AppColors.textSecondary,
+                    color:
+                        isFav ? AppColors.fats : context.textSecondaryColor,
                   ),
                   onPressed: () async {
                     final added = await context
@@ -142,7 +143,7 @@ class _FoodDetailsCalculatorScreenState
                                       .textTheme
                                       .bodySmall
                                       ?.copyWith(
-                                        color: AppColors.textPrimary,
+                                        color: context.textPrimaryColor,
                                         fontWeight: FontWeight.w600,
                                       ),
                                 ),
@@ -156,11 +157,11 @@ class _FoodDetailsCalculatorScreenState
                       Container(
                         padding: const EdgeInsets.all(16),
                         decoration: BoxDecoration(
-                          color: AppColors.surface,
+                          color: context.surfaceColor,
                           borderRadius: BorderRadius.circular(
                             AppDimensions.cardBorderRadius,
                           ),
-                          border: Border.all(color: AppColors.border),
+                          border: Border.all(color: context.borderColor),
                         ),
                         child: Column(
                           children: [
@@ -172,7 +173,7 @@ class _FoodDetailsCalculatorScreenState
                                   .titleMedium
                                   ?.copyWith(
                                     fontWeight: FontWeight.w700,
-                                    color: AppColors.textPrimary,
+                                    color: context.textPrimaryColor,
                                   ),
                             ),
                             const SizedBox(height: 6),
@@ -192,7 +193,7 @@ class _FoodDetailsCalculatorScreenState
                               style: Theme.of(context)
                                   .textTheme
                                   .bodySmall
-                                  ?.copyWith(color: AppColors.textSecondary),
+                                  ?.copyWith(color: context.textSecondaryColor),
                             ),
                             const SizedBox(height: 16),
                             Row(
@@ -229,7 +230,9 @@ class _FoodDetailsCalculatorScreenState
                                 style: Theme.of(context)
                                     .textTheme
                                     .bodySmall
-                                    ?.copyWith(color: AppColors.textSecondary),
+                                    ?.copyWith(
+                                      color: context.textSecondaryColor,
+                                    ),
                               ),
                             ],
                           ],
@@ -254,11 +257,17 @@ class _FoodDetailsCalculatorScreenState
                               label: Text(unit.labelAr),
                               selected: state.selectedUnit == unit,
                               selectedColor: AppColors.primary,
-                              backgroundColor: AppColors.surface,
+                              backgroundColor: context.surfaceColor,
+                              checkmarkColor: AppColors.onPrimary,
+                              labelStyle: TextStyle(
+                                color: state.selectedUnit == unit
+                                    ? AppColors.onPrimary
+                                    : context.textPrimaryColor,
+                              ),
                               side: BorderSide(
                                 color: state.selectedUnit == unit
                                     ? AppColors.primary
-                                    : AppColors.border,
+                                    : context.borderColor,
                               ),
                               onSelected: (_) {
                                 cubit.selectUnit(unit);
@@ -276,11 +285,11 @@ class _FoodDetailsCalculatorScreenState
                       Container(
                         padding: const EdgeInsets.all(14),
                         decoration: BoxDecoration(
-                          color: AppColors.surface,
+                          color: context.surfaceColor,
                           borderRadius: BorderRadius.circular(
                             AppDimensions.cardBorderRadius,
                           ),
-                          border: Border.all(color: AppColors.border),
+                          border: Border.all(color: context.borderColor),
                         ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -364,7 +373,13 @@ class _FoodDetailsCalculatorScreenState
                               label: Text(slot.labelAr),
                               selected: _selectedSlot == slot,
                               selectedColor: AppColors.primary,
-                              backgroundColor: AppColors.surface,
+                              backgroundColor: context.surfaceColor,
+                              checkmarkColor: AppColors.onPrimary,
+                              labelStyle: TextStyle(
+                                color: _selectedSlot == slot
+                                    ? AppColors.onPrimary
+                                    : context.textPrimaryColor,
+                              ),
                               onSelected: (_) =>
                                   setState(() => _selectedSlot = slot),
                             ),

@@ -5,6 +5,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_dimensions.dart';
+import '../../../../core/theme/theme_cubit.dart';
+import '../../../../core/widgets/theme_mode_selector.dart';
 import '../../../auth_tdee/presentation/screens/user_profile_screen.dart';
 import '../cubit/dashboard_cubit.dart';
 import 'analytics_progress_screen.dart';
@@ -18,13 +20,34 @@ class HomeDashboardScreen extends StatelessWidget {
   /// 0: Home, 1: Diary, 2: AI Scanner, 3: Food Search, 4: Smart Alternatives
   final ValueChanged<int> onNavigateToTab;
 
+  ThemeCubit? _readThemeCubitOrNull(BuildContext context) {
+    try {
+      return context.read<ThemeCubit>();
+    } catch (_) {
+      return null;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final themeCubit = _readThemeCubitOrNull(context);
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: context.bgColor,
       appBar: AppBar(
         title: const Text('NutriVision'),
         actions: [
+          if (themeCubit != null)
+            BlocBuilder<ThemeCubit, ThemeMode>(
+              bloc: themeCubit,
+              builder: (ctx, mode) {
+                return IconButton(
+                  key: const Key('dashboard_theme_button'),
+                  tooltip: 'مظهر التطبيق (${ThemeModeSelector.labelFor(mode)})',
+                  onPressed: () => ThemeModeSelector.showBottomSheet(ctx),
+                  icon: Icon(ThemeModeSelector.iconFor(mode)),
+                );
+              },
+            ),
           IconButton(
             tooltip: 'الإحصائيات والتقارير',
             onPressed: () {
@@ -79,7 +102,7 @@ class HomeDashboardScreen extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                           style:
                               Theme.of(context).textTheme.bodySmall?.copyWith(
-                                    color: AppColors.textSecondary,
+                                    color: context.textSecondaryColor,
                                   ),
                         ),
                       ],
@@ -126,11 +149,11 @@ class HomeDashboardScreen extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.all(18),
                 decoration: BoxDecoration(
-                  color: AppColors.surface,
+                  color: context.surfaceColor,
                   borderRadius:
                       BorderRadius.circular(AppDimensions.cardBorderRadius),
                   border: Border.all(
-                    color: AppColors.border,
+                    color: context.borderColor,
                     width: AppDimensions.cardBorderWidth,
                   ),
                 ),
@@ -143,7 +166,7 @@ class HomeDashboardScreen extends StatelessWidget {
                         painter: _CalorieRingPainter(
                           progress: state.calorieProgress,
                           ringColor: AppColors.primary,
-                          trackColor: AppColors.background,
+                          trackColor: context.bgColor,
                         ),
                         child: Center(
                           child: Column(
@@ -161,18 +184,18 @@ class HomeDashboardScreen extends StatelessWidget {
                                           : AppColors.fats,
                                     ),
                               ),
-                              const Text(
+                              Text(
                                 'سعرة متبقية',
                                 style: TextStyle(
-                                  color: AppColors.textSecondary,
+                                  color: context.textSecondaryColor,
                                   fontSize: 12,
                                 ),
                               ),
                               const SizedBox(height: 2),
                               Text(
                                 '${state.consumedCalories.round()} / ${profile.targetCalories.round()}',
-                                style: const TextStyle(
-                                  color: AppColors.textPrimary,
+                                style: TextStyle(
+                                  color: context.textPrimaryColor,
                                   fontSize: 11,
                                   fontWeight: FontWeight.w700,
                                 ),
@@ -309,7 +332,7 @@ class _CalorieRingPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _CalorieRingPainter oldDelegate) =>
-      oldDelegate.progress != progress;
+      oldDelegate.progress != progress || oldDelegate.trackColor != trackColor;
 }
 
 class _MacroProgressBar extends StatelessWidget {
@@ -343,8 +366,8 @@ class _MacroProgressBar extends StatelessWidget {
             ),
             Text(
               '${current.round()} / ${target.round()} جم',
-              style: const TextStyle(
-                color: AppColors.textPrimary,
+              style: TextStyle(
+                color: context.textPrimaryColor,
                 fontWeight: FontWeight.w600,
                 fontSize: 12,
               ),
@@ -357,7 +380,7 @@ class _MacroProgressBar extends StatelessWidget {
           child: LinearProgressIndicator(
             value: ratio,
             minHeight: 8,
-            backgroundColor: AppColors.background,
+            backgroundColor: context.bgColor,
             color: color,
           ),
         ),
@@ -389,10 +412,10 @@ class _QuickActionCard extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: AppColors.surface,
+          color: context.surfaceColor,
           borderRadius: BorderRadius.circular(AppDimensions.cardBorderRadius),
           border: Border.all(
-            color: AppColors.border,
+            color: context.borderColor,
             width: AppDimensions.cardBorderWidth,
           ),
         ),
@@ -406,19 +429,19 @@ class _QuickActionCard extends StatelessWidget {
               title,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
+              style: TextStyle(
                 fontWeight: FontWeight.w700,
                 fontSize: 13,
-                color: AppColors.textPrimary,
+                color: context.textPrimaryColor,
               ),
             ),
             Text(
               subtitle,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 11,
-                color: AppColors.textSecondary,
+                color: context.textSecondaryColor,
               ),
             ),
           ],
