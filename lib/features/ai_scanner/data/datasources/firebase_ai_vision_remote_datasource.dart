@@ -102,7 +102,7 @@ class FirebaseAiVisionRemoteDataSource
     } on FirebaseAIException catch (e) {
       if (e.message.toLowerCase().contains('app check')) {
         throw const ServerException(
-          'خدمة App Check مفعّلة إجبارياً على Firebase AI Logic. افتح Firebase Console → App Check → APIs → Firebase AI Logic واضغط Unenforce لتشغيل الكاميرا على كل الأجهزة.',
+          'خدمة App Check مفعّلة إجبارياً على Firebase AI Logic. افتح Firebase Console → App Check → Firebase AI Logic → Set up واختر Unenforced (monitoring only) ثم Save.',
         );
       }
       throw ServerException(
