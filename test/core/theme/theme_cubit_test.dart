@@ -7,6 +7,7 @@ import 'package:nutrivision/core/theme/app_colors.dart';
 import 'package:nutrivision/core/theme/app_theme.dart';
 import 'package:nutrivision/core/theme/theme_cubit.dart';
 import 'package:nutrivision/core/widgets/theme_mode_selector.dart';
+import 'package:nutrivision/main.dart';
 
 void main() {
   setUpAll(() {
@@ -103,6 +104,75 @@ void main() {
         await tester.tap(find.byKey(const Key('theme_option_system')));
         await tester.pumpAndSettle();
         expect(themeCubit.state, ThemeMode.system);
+      },
+    );
+
+    testWidgets(
+      'NutriVisionApp switches themes in bottom sheet and UserProfileScreen and logs out cleanly without _dependents assertion',
+      (tester) async {
+        tester.view.physicalSize = const Size(1080, 2340);
+        tester.view.devicePixelRatio = 2.5;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        final storage = InMemoryLocalStorageService();
+        await tester
+            .pumpWidget(NutriVisionApp(storage: storage, skipSplash: true));
+        await tester.pumpAndSettle();
+
+        // Log in & finish 3-step onboarding
+        await tester.tap(find.byKey(const Key('login_submit_button')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('onboarding_next_button')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('onboarding_next_button')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('onboarding_next_button')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('ابدأ رحلتك الآن'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+
+        // Open dashboard theme bottom sheet and cycle all 3 modes
+        await tester.tap(find.byKey(const Key('dashboard_theme_button')));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+
+        await tester.tap(find.byKey(const Key('theme_option_light')));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        await tester.tap(find.byKey(const Key('theme_option_dark')));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        await tester.tap(find.byKey(const Key('theme_option_system')));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+
+        // Dismiss bottom sheet cleanly
+        await tester.tapAt(const Offset(20, 40));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+
+        // Navigate to UserProfileScreen, toggle theme, and log out cleanly
+        await tester.tap(find.byTooltip('الملف الشخصي'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+
+        await tester.scrollUntilVisible(
+          find.byKey(const Key('theme_option_light')),
+          200,
+          scrollable: find.byType(Scrollable).last,
+        );
+        await tester.tap(find.byKey(const Key('theme_option_light')));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+
+        await tester.tap(find.byTooltip('تسجيل الخروج'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('أهلاً بك في NutriVision'), findsOneWidget);
       },
     );
   });

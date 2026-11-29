@@ -23,8 +23,9 @@ class UserProfileScreen extends StatelessWidget {
           IconButton(
             tooltip: 'تسجيل الخروج',
             onPressed: () {
-              context.read<AuthCubit>().logout();
+              final authCubit = context.read<AuthCubit>();
               Navigator.of(context).popUntil((route) => route.isFirst);
+              authCubit.logout();
             },
             icon: const Icon(Icons.logout_rounded, color: AppColors.fats),
           ),
@@ -174,12 +175,17 @@ class UserProfileScreen extends StatelessWidget {
                     const SizedBox(height: 8),
                     DropdownButtonFormField<ActivityLevel>(
                       initialValue: profile.activityLevel,
+                      isExpanded: true,
                       dropdownColor: context.surfaceColor,
                       items: [
                         for (final level in ActivityLevel.values)
                           DropdownMenuItem(
                             value: level,
-                            child: Text(level.labelAr),
+                            child: Text(
+                              level.labelAr,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
                           ),
                       ],
                       onChanged: (v) {

@@ -6,7 +6,10 @@ import 'app_dimensions.dart';
 
 /// Unified Light & Dark Mode themes using Cairo font & Arabic RTL defaults.
 abstract final class AppTheme {
-  static ThemeData get darkTheme => _buildTheme(
+  static ThemeData? _cachedDarkTheme;
+  static ThemeData? _cachedLightTheme;
+
+  static ThemeData get darkTheme => _cachedDarkTheme ??= _buildTheme(
         brightness: Brightness.dark,
         background: AppColors.background,
         surface: AppColors.surface,
@@ -15,7 +18,7 @@ abstract final class AppTheme {
         textSecondary: AppColors.textSecondary,
       );
 
-  static ThemeData get lightTheme => _buildTheme(
+  static ThemeData get lightTheme => _cachedLightTheme ??= _buildTheme(
         brightness: Brightness.light,
         background: AppColors.lightBackground,
         surface: AppColors.lightSurface,

@@ -7,7 +7,9 @@ import '../theme/theme_cubit.dart';
 
 /// 3-option Theme Mode selector: System default, Light, and Dark.
 class ThemeModeSelector extends StatelessWidget {
-  const ThemeModeSelector({super.key});
+  const ThemeModeSelector({super.key, this.cubit});
+
+  final ThemeCubit? cubit;
 
   static const List<({ThemeMode mode, String label, IconData icon, String keyId})>
       _options = [
@@ -60,13 +62,12 @@ class ThemeModeSelector extends StatelessWidget {
     if (themeCubit == null) return Future.value();
     return showModalBottomSheet<void>(
       context: context,
-      backgroundColor: context.surfaceColor,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
+      backgroundColor: Colors.transparent,
       builder: (sheetCtx) {
-        return BlocProvider.value(
-          value: themeCubit,
+        final resolvedCubit = _maybeCubit(sheetCtx) ?? themeCubit;
+        return Material(
+          color: sheetCtx.surfaceColor,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
           child: Padding(
             padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
             child: Column(
@@ -88,7 +89,7 @@ class ThemeModeSelector extends StatelessWidget {
                       ),
                 ),
                 const SizedBox(height: 16),
-                const ThemeModeSelector(),
+                ThemeModeSelector(cubit: resolvedCubit),
               ],
             ),
           ),
@@ -99,7 +100,7 @@ class ThemeModeSelector extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final themeCubit = _maybeCubit(context);
+    final themeCubit = cubit ?? _maybeCubit(context);
     if (themeCubit == null) {
       return _buildSelector(context, ThemeMode.system, null);
     }

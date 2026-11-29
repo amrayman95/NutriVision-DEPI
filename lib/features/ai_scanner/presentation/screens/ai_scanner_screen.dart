@@ -68,19 +68,23 @@ class _AiScannerScreenState extends State<AiScannerScreen>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _disposeHardwareControllers();
+    _disposeHardwareControllers(updateUi: false);
     super.dispose();
   }
 
-  Future<void> _disposeHardwareControllers() async {
+  Future<void> _disposeHardwareControllers({bool updateUi = true}) async {
     final cam = _cameraController;
+    final barcode = _barcodeController;
     _cameraController = null;
+    _barcodeController = null;
+
+    if (updateUi && mounted && (cam != null || barcode != null)) {
+      setState(() {});
+    }
+
     if (cam != null) {
       await cam.dispose();
     }
-
-    final barcode = _barcodeController;
-    _barcodeController = null;
     if (barcode != null) {
       await barcode.dispose();
     }
