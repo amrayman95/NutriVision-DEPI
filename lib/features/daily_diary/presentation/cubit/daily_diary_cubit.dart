@@ -163,6 +163,12 @@ class DailyDiaryCubit extends Cubit<DailyDiaryState> {
     emit(state.copyWith(selectedDate: normalized, currentLog: log));
   }
 
+  static String _safeMealName(String raw) {
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty) return 'وجبة';
+    return trimmed.length <= 150 ? trimmed : trimmed.substring(0, 150);
+  }
+
   Future<void> addFoodItem({
     required FoodItemEntity food,
     required double grams,
@@ -170,13 +176,13 @@ class DailyDiaryCubit extends Cubit<DailyDiaryState> {
   }) async {
     final item = LoggedMealItemEntity(
       id: 'log_${DateTime.now().microsecondsSinceEpoch}',
-      nameAr: food.nameAr,
+      nameAr: _safeMealName(food.nameAr),
       slot: slot,
       weightGrams: grams.clamp(1.0, 5000.0),
-      caloriesPer100g: food.caloriesPer100g,
-      proteinPer100g: food.proteinPer100g,
-      carbsPer100g: food.carbsPer100g,
-      fatsPer100g: food.fatsPer100g,
+      caloriesPer100g: food.caloriesPer100g.clamp(0.0, 2000.0),
+      proteinPer100g: food.proteinPer100g.clamp(0.0, 100.0),
+      carbsPer100g: food.carbsPer100g.clamp(0.0, 100.0),
+      fatsPer100g: food.fatsPer100g.clamp(0.0, 100.0),
       loggedAt: DateTime.now(),
     );
     await addLoggedItem(item);
@@ -191,13 +197,13 @@ class DailyDiaryCubit extends Cubit<DailyDiaryState> {
         .map(
           (ing) => LoggedMealItemEntity(
             id: 'ai_${ing.id}_${DateTime.now().microsecondsSinceEpoch}',
-            nameAr: ing.nameAr,
+            nameAr: _safeMealName(ing.nameAr),
             slot: resolvedSlot,
-            weightGrams: ing.weightGrams,
-            caloriesPer100g: ing.caloriesPer100g,
-            proteinPer100g: ing.proteinPer100g,
-            carbsPer100g: ing.carbsPer100g,
-            fatsPer100g: ing.fatsPer100g,
+            weightGrams: ing.weightGrams.clamp(1.0, 5000.0),
+            caloriesPer100g: ing.caloriesPer100g.clamp(0.0, 2000.0),
+            proteinPer100g: ing.proteinPer100g.clamp(0.0, 100.0),
+            carbsPer100g: ing.carbsPer100g.clamp(0.0, 100.0),
+            fatsPer100g: ing.fatsPer100g.clamp(0.0, 100.0),
             loggedAt: DateTime.now(),
           ),
         )
@@ -290,7 +296,7 @@ class DailyDiaryCubit extends Cubit<DailyDiaryState> {
       ..[updatedLog.dateKey] = updatedLog;
     emit(state.copyWith(currentLog: updatedLog, allLogs: updatedAll));
     final synced = await _repository.saveLog(updatedLog);
-    if (synced && !isClosed) {
+    if (synced && !isClosed && state.allLogs[updatedLog.dateKey] == updatedLog) {
       final confirmed = updatedLog.copyWith(isPendingSync: false);
       final latestAll = Map<String, DailyLogEntity>.from(state.allLogs)
         ..[confirmed.dateKey] = confirmed;

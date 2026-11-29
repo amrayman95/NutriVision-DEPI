@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show debugPrint;
+
 import '../../../../core/services/firestore_sync_service.dart';
 import '../../../../core/services/local_storage_service.dart';
 import '../../domain/entities/food_item_entity.dart';
@@ -112,7 +114,9 @@ class EgyptianFoodLocalDataSource {
     if (uid != null && uid.isNotEmpty) {
       try {
         await _cloudSync.saveCustomMeal(uid, meal);
-      } catch (_) {}
+      } catch (e) {
+        debugPrint('[FoodDataSource] saveCustomMeal($uid, ${meal.id}) error: $e');
+      }
     }
   }
 }

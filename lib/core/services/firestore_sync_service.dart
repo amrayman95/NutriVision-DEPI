@@ -132,17 +132,32 @@ class FirestoreCloudSyncService implements CloudSyncService {
     return logs;
   }
 
+  Query<Map<String, dynamic>> _recentDailyLogsQuery(
+    String uid,
+    int recentDaysLimit,
+  ) {
+    final safeDays = recentDaysLimit.clamp(1, 365);
+    final now = DateTime.now();
+    final cutoff = DateTime(now.year, now.month, now.day)
+        .subtract(Duration(days: safeDays));
+    final y = cutoff.year.toString().padLeft(4, '0');
+    final m = cutoff.month.toString().padLeft(2, '0');
+    final d = cutoff.day.toString().padLeft(2, '0');
+    final cutoffKey = '$y-$m-$d';
+    // Uses Firestore's built-in automatic single-field index on `dateKey`
+    // (no custom or composite index required in Firebase Console).
+    return _userDoc(uid)
+        .collection('daily_logs')
+        .where('dateKey', isGreaterThanOrEqualTo: cutoffKey);
+  }
+
   @override
   Future<Map<String, DailyLogEntity>> fetchDailyLogs(
     String uid, {
     int recentDaysLimit = 30,
   }) async {
     try {
-      final safeLimit = recentDaysLimit.clamp(1, 365);
-      final query = _userDoc(uid)
-          .collection('daily_logs')
-          .orderBy(FieldPath.documentId, descending: true)
-          .limit(safeLimit);
+      final query = _recentDailyLogsQuery(uid, recentDaysLimit);
       final snapshot = await _getQueryServerFirst(query);
       return _parseDailyLogsSnapshot(snapshot);
     } catch (e) {
@@ -156,11 +171,7 @@ class FirestoreCloudSyncService implements CloudSyncService {
     String uid, {
     int recentDaysLimit = 30,
   }) {
-    final safeLimit = recentDaysLimit.clamp(1, 365);
-    return _userDoc(uid)
-        .collection('daily_logs')
-        .orderBy(FieldPath.documentId, descending: true)
-        .limit(safeLimit)
+    return _recentDailyLogsQuery(uid, recentDaysLimit)
         .snapshots()
         .map(_parseDailyLogsSnapshot);
   }

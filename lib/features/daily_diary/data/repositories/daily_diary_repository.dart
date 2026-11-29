@@ -183,8 +183,11 @@ class DailyDiaryRepository {
     if (uid != null && uid.isNotEmpty) {
       try {
         await _cloudSync.saveDailyLog(uid, log);
-        all[log.dateKey] = log.copyWith(isPendingSync: false);
-        await _saveAll(all);
+        final latest = _readLocalLogs();
+        if (latest[log.dateKey] == log) {
+          latest[log.dateKey] = log.copyWith(isPendingSync: false);
+          await _saveAll(latest);
+        }
         return true;
       } catch (e) {
         debugPrint('[DailyDiaryRepo] saveLog($uid, ${log.dateKey}) error: $e');
@@ -207,7 +210,10 @@ class DailyDiaryRepository {
             await _cloudSync.saveDailyLog(uid, entry.value);
             syncedCount++;
             updated[entry.key] = entry.value.copyWith(isPendingSync: false);
-          } catch (_) {
+          } catch (e) {
+            debugPrint(
+              '[DailyDiaryRepo] markAllSynced($uid, ${entry.key}) error: $e',
+            );
             updated[entry.key] = entry.value;
           }
         } else {

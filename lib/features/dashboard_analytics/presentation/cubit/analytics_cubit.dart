@@ -221,7 +221,9 @@ class AnalyticsCubit extends Cubit<AnalyticsState> {
     if (uid != null && uid.isNotEmpty) {
       try {
         await _cloudSync.saveWeightEntry(uid, newEntry);
-      } catch (_) {}
+      } catch (e) {
+        debugPrint('[AnalyticsCubit] saveWeightEntry($uid) error: $e');
+      }
     }
   }
 

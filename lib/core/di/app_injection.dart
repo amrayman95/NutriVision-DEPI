@@ -159,12 +159,60 @@ class _CrossModuleSyncListenerState extends State<_CrossModuleSyncListener> {
   String? _activeUid;
   String? _realtimeUid;
 
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final authState = context.read<AuthCubit>().state;
+      if (authState is AuthAuthenticated) {
+        _handleAuthenticated(context, authState);
+      }
+    });
+  }
+
   void _resetAllUserCubits(BuildContext ctx) {
     ctx.read<AuthCubit>().stopProfileRealtimeSync();
     ctx.read<DailyDiaryCubit>().resetForSignedOutUser();
     ctx.read<AnalyticsCubit>().resetForSignedOutUser();
     ctx.read<SmartAlternativeCubit>().resetForSignedOutUser();
     ctx.read<FoodSearchCubit>().resetForSignedOutUser();
+  }
+
+  void _handleAuthenticated(BuildContext ctx, AuthAuthenticated state) {
+    final uid = state.uid;
+    final isAccountSwitch = _activeUid != null && _activeUid != uid;
+    _hadAuthenticatedSession = true;
+    _activeUid = uid;
+    if (isAccountSwitch) {
+      _realtimeUid = null;
+      _resetAllUserCubits(ctx);
+    }
+
+    ctx.read<TdeeCalculatorCubit>().loadFromProfile(state.profile);
+
+    if (uid != null && uid.isNotEmpty && _realtimeUid != uid) {
+      _realtimeUid = uid;
+      ctx.read<AuthCubit>().startProfileRealtimeSync(uid);
+      ctx.read<DailyDiaryCubit>()
+        ..loadInitial(forceRemoteSync: true)
+        ..startRealtimeSync(uid);
+      ctx.read<SmartAlternativeCubit>()
+        ..loadFavorites()
+        ..startRealtimeSync(uid);
+      ctx.read<AnalyticsCubit>()
+        ..loadWeightHistory()
+        ..startRealtimeSync(uid);
+      ctx.read<FoodSearchCubit>()
+        ..reloadForCurrentUser()
+        ..startRealtimeSync(uid);
+    } else if (uid == null || uid.isEmpty) {
+      ctx.read<DailyDiaryCubit>().loadInitial(forceRemoteSync: true);
+      ctx.read<SmartAlternativeCubit>().loadFavorites();
+      ctx.read<AnalyticsCubit>().loadWeightHistory();
+      ctx.read<FoodSearchCubit>().reloadForCurrentUser();
+    }
+    _syncModules(ctx);
   }
 
   void _syncModules(BuildContext context) {
@@ -206,39 +254,7 @@ class _CrossModuleSyncListenerState extends State<_CrossModuleSyncListener> {
             }
 
             if (state is AuthAuthenticated) {
-              final uid = state.uid;
-              final isAccountSwitch = _activeUid != null && _activeUid != uid;
-              _hadAuthenticatedSession = true;
-              _activeUid = uid;
-              if (isAccountSwitch) {
-                _realtimeUid = null;
-                _resetAllUserCubits(ctx);
-              }
-
-              ctx.read<TdeeCalculatorCubit>().loadFromProfile(state.profile);
-
-              if (uid != null && uid.isNotEmpty && _realtimeUid != uid) {
-                _realtimeUid = uid;
-                ctx.read<AuthCubit>().startProfileRealtimeSync(uid);
-                ctx.read<DailyDiaryCubit>()
-                  ..loadInitial(forceRemoteSync: true)
-                  ..startRealtimeSync(uid);
-                ctx.read<SmartAlternativeCubit>()
-                  ..loadFavorites()
-                  ..startRealtimeSync(uid);
-                ctx.read<AnalyticsCubit>()
-                  ..loadWeightHistory()
-                  ..startRealtimeSync(uid);
-                ctx.read<FoodSearchCubit>()
-                  ..reloadForCurrentUser()
-                  ..startRealtimeSync(uid);
-              } else if (uid == null || uid.isEmpty) {
-                ctx.read<DailyDiaryCubit>().loadInitial(forceRemoteSync: true);
-                ctx.read<SmartAlternativeCubit>().loadFavorites();
-                ctx.read<AnalyticsCubit>().loadWeightHistory();
-                ctx.read<FoodSearchCubit>().reloadForCurrentUser();
-              }
-              _syncModules(ctx);
+              _handleAuthenticated(ctx, state);
             }
           },
         ),

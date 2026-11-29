@@ -11,6 +11,7 @@ import 'package:nutrivision/features/auth_tdee/domain/entities/user_profile_enti
 import 'package:nutrivision/features/auth_tdee/domain/usecases/calculate_tdee_usecase.dart';
 import 'package:nutrivision/features/auth_tdee/presentation/cubit/auth_cubit.dart';
 import 'package:nutrivision/features/auth_tdee/presentation/cubit/tdee_calculator_cubit.dart';
+import 'package:nutrivision/features/daily_diary/data/repositories/daily_diary_repository.dart';
 import 'package:nutrivision/features/daily_diary/domain/entities/daily_log_entity.dart';
 import 'package:nutrivision/features/daily_diary/presentation/cubit/daily_diary_cubit.dart';
 import 'package:nutrivision/features/dashboard_analytics/domain/entities/weight_entry_entity.dart';
@@ -602,4 +603,115 @@ void main() {
     expect(p2.read<DailyDiaryCubit>().state.currentLog.items, isEmpty);
     expect(p2.read<SmartAlternativeCubit>().state.favorites, isEmpty);
   });
+
+  test(
+      'All 3,500+ built-in catalog foods satisfy Firestore security rules bounds for logging and favorites',
+      () {
+    final foods = EgyptianFoodLocalDataSource.builtInFoods;
+    expect(foods.length, greaterThanOrEqualTo(3000));
+
+    for (final food in foods) {
+      expect(food.id.length, inInclusiveRange(1, 128), reason: food.id);
+      expect(food.nameAr.length, inInclusiveRange(1, 150), reason: food.id);
+      if (food.nameEn != null) {
+        expect(food.nameEn!.length, lessThanOrEqualTo(150), reason: food.id);
+      }
+      expect(
+        food.caloriesPer100g,
+        inInclusiveRange(0.0, 2000.0),
+        reason: food.id,
+      );
+      expect(
+        food.proteinPer100g,
+        inInclusiveRange(0.0, 105.0),
+        reason: food.id,
+      );
+      expect(
+        food.carbsPer100g,
+        inInclusiveRange(0.0, 105.0),
+        reason: food.id,
+      );
+      expect(
+        food.fatsPer100g,
+        inInclusiveRange(0.0, 105.0),
+        reason: food.id,
+      );
+      expect(
+        food.fiberPer100g,
+        inInclusiveRange(0.0, 105.0),
+        reason: food.id,
+      );
+      expect(
+        food.availableUnits.length,
+        lessThanOrEqualTo(20),
+        reason: food.id,
+      );
+      for (final unit in food.availableUnits) {
+        expect(unit.labelAr.length, inInclusiveRange(1, 60), reason: food.id);
+        expect(
+          unit.gramsPerUnit,
+          inInclusiveRange(0.01, 5000.0),
+          reason: food.id,
+        );
+      }
+      if (food.ingredientsSummary != null) {
+        expect(
+          food.ingredientsSummary!.length,
+          lessThanOrEqualTo(500),
+          reason: food.id,
+        );
+      }
+    }
+  });
+
+  test(
+      'Rapid consecutive diary edits do not revert to stale state when an earlier cloud ACK completes late',
+      () async {
+    final storage = InMemoryLocalStorageService();
+    final firstWriteCompleter = Completer<void>();
+    var writeCount = 0;
+
+    final delayedCloud = _DelayedFirstSaveCloud(
+      onSave: (log) async {
+        writeCount++;
+        if (writeCount == 1) {
+          await firstWriteCompleter.future;
+        }
+      },
+    );
+
+    final repo = DailyDiaryRepository(
+      storage,
+      cloudSync: delayedCloud,
+      uidProvider: () => 'uid_fast_tap',
+    );
+    final cubit = DailyDiaryCubit(repository: repo);
+    addTearDown(cubit.close);
+    await cubit.loadInitial();
+
+    // Tap 1 (+250 ml) starts uploading; Tap 2 (+250 ml) fires before Tap 1 completes
+    final firstTap = cubit.addWater(250);
+    await Future<void>.delayed(Duration.zero);
+    final secondTap = cubit.addWater(250);
+    await secondTap;
+
+    expect(cubit.state.currentLog.waterMl, 500);
+    expect(cubit.state.currentLog.isPendingSync, isFalse);
+
+    // Late ACK from Tap 1 must NOT overwrite waterMl back to 250!
+    firstWriteCompleter.complete();
+    await firstTap;
+
+    expect(cubit.state.currentLog.waterMl, 500);
+    expect(cubit.state.currentLog.isPendingSync, isFalse);
+  });
+}
+
+class _DelayedFirstSaveCloud extends NoOpCloudSyncService {
+  const _DelayedFirstSaveCloud({required this.onSave});
+
+  final Future<void> Function(DailyLogEntity log) onSave;
+
+  @override
+  Future<void> saveDailyLog(String uid, DailyLogEntity log) => onSave(log);
 }

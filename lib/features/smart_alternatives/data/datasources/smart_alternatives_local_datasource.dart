@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show debugPrint;
+
 import '../../../../core/services/firestore_sync_service.dart';
 import '../../../../core/services/local_storage_service.dart';
 import '../../../food_database/data/datasources/egyptian_food_local_datasource.dart';
@@ -131,7 +133,9 @@ class SmartAlternativesLocalDataSource {
     if (uid != null && uid.isNotEmpty) {
       try {
         await _cloudSync.saveFavorite(uid, food);
-      } catch (_) {}
+      } catch (e) {
+        debugPrint('[SmartAlternatives] saveFavorite($uid, ${food.id}) error: $e');
+      }
     }
   }
 
@@ -145,7 +149,9 @@ class SmartAlternativesLocalDataSource {
     if (uid != null && uid.isNotEmpty) {
       try {
         await _cloudSync.deleteFavorite(uid, foodId);
-      } catch (_) {}
+      } catch (e) {
+        debugPrint('[SmartAlternatives] deleteFavorite($uid, $foodId) error: $e');
+      }
     }
   }
 

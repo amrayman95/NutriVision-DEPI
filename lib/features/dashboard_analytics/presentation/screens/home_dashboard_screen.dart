@@ -40,7 +40,7 @@ class HomeDashboardScreen extends StatelessWidget {
 
     await Future.wait([
       if (auth != null) auth.refreshRemoteProfile(),
-      if (diary != null) diary.loadInitial(forceRemoteSync: true),
+      if (diary != null) diary.syncNow(),
       if (analytics != null) analytics.loadWeightHistory(),
       if (smartAlt != null) smartAlt.loadFavorites(),
       if (foodSearch != null) foodSearch.reloadForCurrentUser(),
